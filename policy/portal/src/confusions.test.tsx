@@ -127,6 +127,7 @@ const POS_ATTEMPT = {
           ],
         },
         { text: "A cat sat.", pieces: [{ text: "A cat sat." }], words: ["a", "cat", "sat"], outcome: "timeout", outcome_label: "Timed out", points: 0, taken_ms: 60_000, allowed_ms: 60_000, no_try: true, tries: [] },
+        { text: "A hen ran.", pieces: [{ text: "A hen ran." }], words: ["a", "hen", "ran"], outcome: "help", outcome_label: "Closed for help", points: 0, taken_ms: 12_000, allowed_ms: 60_000, no_try: true, tries: [] },
       ],
     },
     expired: [
@@ -296,6 +297,8 @@ describe("a parts of speech attempt's page", () => {
     expect(within(first).getAllByRole("img", { name: "wrong" })).toHaveLength(2);
     expect(within(first).getByRole("link", { name: "quickly" })).toHaveAttribute("href", "/parent/attempts/parts-of-speech?client=younger&word=quickly&part=adverb");
     expect(within(sentences).getByText("Timed out with no try: A cat sat.")).toBeInTheDocument();
+    expect(within(sentences).getByText("Closed for help with no try: A hen ran.")).toBeInTheDocument();
+    expect(within(sentences).getByRole("listitem", { name: "Sentence 3" })).toHaveTextContent("Closed for help0 points");
     const expired = screen.getByRole("region", { name: "Run 1, expired Wednesday 18 November 2026, 15:00" });
     expect(within(expired).getByText("Timer ran out")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Stored record" })).toBeInTheDocument();

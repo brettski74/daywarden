@@ -302,6 +302,7 @@ SHELL_SCRIPT = f"""\
   function tabStops() {
     return [...document.querySelectorAll("button, input, a[href]")].filter(
       (element) => !element.disabled && !element.readOnly && element.tabIndex >= 0 && element.getClientRects().length > 0
+        && !element.closest("[inert]")
     );
   }
 

@@ -768,7 +768,8 @@ READ_TOOLS: tuple[Tool, ...] = (
     Tool(
         "get_attempt", "attempts", "read",
         "One attempt's page: its summary, answers, and timings, with an arithmetic, capitalisation, parts of speech, or spelling "
-        "attempt's runs. A parts of speech try has each word's row, or left out, judged as the quiz judged it.",
+        "attempt's runs. A parts of speech try has each word's row, or left out, judged as the quiz judged it. "
+        "A parts of speech sentence's outcome is correct, incorrect, timeout, or help for one ended by opening help.",
         get_attempt, {"id": {"type": ["string", "integer"], "description": "The attempt's number."}}, ("id",),
         lambda arguments: str(arguments.get("id", "")),
     ),

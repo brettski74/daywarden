@@ -80,6 +80,12 @@ class Element {
   addEventListener(type, fn) {
     (this.listeners[type] = this.listeners[type] || []).push(fn);
   }
+  setAttribute(name, value) {
+    (this.attributes = this.attributes || {})[name] = String(value);
+  }
+  getAttribute(name) {
+    return this.attributes && name in this.attributes ? this.attributes[name] : null;
+  }
   dispatch(type, fields = {}) {
     const event = {
       type, target: this, repeat: false, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...fields,

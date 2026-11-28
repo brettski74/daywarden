@@ -2724,7 +2724,8 @@ p.task-gone {
 }
 
 .run-outcome[data-outcome="incorrect"],
-.run-outcome[data-outcome="timeout"] {
+.run-outcome[data-outcome="timeout"],
+.run-outcome[data-outcome="help"] {
   color: var(--failure-text);
   font-weight: 600;
 }

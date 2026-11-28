@@ -31,7 +31,7 @@ from pathlib import Path
 from policy import sentence_pools
 from policy.attempt_figures import figures
 from policy.attempt_trends import NONE, Period, View, chosen
-from policy.parts_of_speech import PARTS_OF_SPEECH, TRIES, check_pool_sentence, segments, word_key
+from policy.parts_of_speech import HELP, PARTS_OF_SPEECH, TRIES, check_pool_sentence, segments, word_key
 from policy.quiz import CORRECT, INCORRECT, TIMEOUT
 from policy.report import format_day
 from policy.tasks import Attempt
@@ -45,7 +45,7 @@ LEFT_OUT_LABEL = "left out"
 NO_POOL_LABEL = "None"
 TRY_CHOICES = tuple(range(1, TRIES + 1))
 TRY_LABELS = {1: "1st", 2: "2nd", 3: "3rd"}
-OUTCOMES = {CORRECT: "Correct", INCORRECT: "Incorrect", TIMEOUT: "Timed out"}
+OUTCOMES = {CORRECT: "Correct", INCORRECT: "Incorrect", TIMEOUT: "Timed out", HELP: "Closed for help"}
 
 
 @dataclass(frozen=True)
@@ -514,7 +514,7 @@ def _sentence(question: Mapping, filtered: bool, pool_names: Sequence[str], look
         "points": question.get("points") if isinstance(question.get("points"), (int, float)) and not isinstance(question.get("points"), bool) else 0,
         "taken_ms": _taken(question, tries),
         "allowed_ms": _ms(question.get("allowed_ms")),
-        "no_try": outcome == TIMEOUT and not tries,
+        "no_try": outcome in (TIMEOUT, HELP) and not tries,
         "tries": tries_shown,
     }
 
@@ -524,6 +524,8 @@ def _taken(question: Mapping, tries: Sequence[Mapping]) -> int | None:
         return None
     if question.get("outcome") == TIMEOUT:
         return _ms(question.get("allowed_ms"))
+    if question.get("outcome") == HELP:
+        return _ms(question.get("closed_ms"))
     return _ms(tries[-1].get("received_ms")) if tries else None
 
 

@@ -20,7 +20,10 @@ every sentence in the run.
 
 A run never asks the same sentence twice. Each new question is chosen
 uniformly from the unseen runnable sentences. He has three tries per
-sentence, worth 1, 0.5, and 0.25 points. The server judges every try and
+sentence, worth 1, 0.5, and 0.25 points. Opening help (S049.1) closes the
+open sentence with the outcome ``help`` and 0 points, keeping the tries he
+submitted, and marks the run so that a reload opens help again and no next
+sentence is issued until he asks for one. The server judges every try and
 fixes each sentence's deadline when it issues it. Pass and fail follow the
 skip-counting model: points against ``correct_answers_required``, with
 ``minimum_questions`` and ``maximum_questions``.
@@ -55,6 +58,7 @@ from policy.tasks import FAILURE, PASS
 PARTS_OF_SPEECH = "parts_of_speech"
 LABEL = "Parts of speech"
 WRONG = "wrong"
+HELP = "help"
 TRIES = 3
 POINTS = (1, 0.5, 0.25)
 DEFAULT_TIMEOUT = "90s"
@@ -825,12 +829,53 @@ class Session(QuizRecord):
         """Return the time left for the page's timer, which runs out before the network allowance does."""
         return max(0, question["allowed_ms"] - self.taken_ms(question, now))
 
+    def settle(self, now: datetime) -> None:
+        """Close a sentence left showing, as when he gives up, and leave help."""
+        super().settle(now)
+        if self.detail["runs"]:
+            self.detail["runs"][-1].pop("help", None)
+
+    def help_question(self) -> dict | None:
+        """Return the sentence help closed, while help it opened is still open in this run."""
+        if not self.detail["runs"] or not self.detail["runs"][-1].get("help"):
+            return None
+        mine = self.in_run()
+        return mine[-1] if mine else None
+
+    def help_ends_run(self) -> bool:
+        """Return whether closing the open sentence for help now would decide the run."""
+        if self.pending is None:
+            return False
+        trial = type(self)(self.detail, self.body, self.rng, self.root)
+        trial.pending.update(outcome=HELP, correct_try=None, points=0)
+        return trial.verdict() is not None
+
+    def close_for_help(self, now: datetime, number: object) -> tuple[dict, str | None]:
+        """Close the open sentence for help, and return it and the run's verdict, if this decides it.
+
+        The tries already submitted stay. A sentence past its deadline is a
+        timeout instead. Either way help is open until the next sentence is
+        issued.
+        """
+        self.resume(now)
+        pending = self.pending
+        if pending is None or number != len(self.questions) - 1:
+            raise StaleQuestion("that sentence is no longer waiting for an answer")
+        if self.late(pending, now):
+            self.time_out(pending)
+        else:
+            pending.update(outcome=HELP, correct_try=None, points=0, closed_ms=self.taken_ms(pending, now))
+        self.detail["runs"][-1]["help"] = True
+        self.touch(now)
+        return pending, self.verdict()
+
     def issue(self, now: datetime) -> dict:
         """Return the open sentence, or issue the next one chosen uniformly from those not yet asked."""
         self.visit(now)
         pending = self.pending
         if pending is not None:
             return pending
+        self.detail["runs"][-1].pop("help", None)
         if self.verdict() is not None:
             raise ValueError("this run is finished")
         remaining = self.remaining()

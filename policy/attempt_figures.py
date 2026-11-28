@@ -17,9 +17,10 @@ progress or unfinished has the figures of its questions so far.
 - ``maximum`` is ``maximum_questions`` where the run had one: always for parts
   of speech, when set for skip counting, and never for arithmetic or spelling.
 - ``wrong`` counts questions that ended with no points and did not time out,
-  and ``timeouts`` those that timed out.
+  such as a sentence closed for help, and ``timeouts`` those that timed out.
 - ``time_ms`` adds, over the questions, the time from issue to the last
-  answer, or the time allowed for a timeout. ``average_ms`` is the mean of that
+  answer, or the time allowed for a timeout, or for a sentence closed for
+  help the time until it closed. ``average_ms`` is the mean of that
   time over the questions that earned points, or None when none did.
 
 A type with no figures here, such as a later type or a parent check, has
@@ -33,7 +34,7 @@ from dataclasses import asdict, dataclass
 
 from policy.arithmetic import ARITHMETIC
 from policy.capitalisation import CAPITALISATION
-from policy.parts_of_speech import PARTS_OF_SPEECH
+from policy.parts_of_speech import HELP, PARTS_OF_SPEECH
 from policy.quiz import CORRECT, TIMEOUT
 from policy.skip_counting import SKIP_COUNTING
 from policy.skip_counting import parse_settings as skip_counting_settings
@@ -134,6 +135,8 @@ def _time_ms(task_type: str, question: Mapping) -> int:
     """Return the time from issue to the last answer, or the time allowed for a timeout."""
     if question.get("outcome") == TIMEOUT:
         return _ms(question.get("allowed_ms"))
+    if question.get("outcome") == HELP:
+        return _ms(question.get("closed_ms"))
     if task_type == ARITHMETIC:
         return _ms(question.get("taken_ms"))
     if task_type == SPELLING:

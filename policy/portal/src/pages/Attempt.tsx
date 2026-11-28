@@ -1,4 +1,4 @@
-import { Check, Hourglass, TimerOff, X } from "lucide-react";
+import { Check, Hourglass, LifeBuoy, TimerOff, X } from "lucide-react";
 import { Link, useLoaderData, type LoaderFunctionArgs } from "react-router";
 import { ApiError, api, pageOf } from "../api";
 import { formatClock, formatPoints, formatSeconds, type Figures } from "../attempts";
@@ -61,7 +61,7 @@ type PosSentence = {
   text: string;
   pieces: { text: string; word?: number }[];
   words: string[];
-  outcome: "correct" | "incorrect" | "timeout" | null;
+  outcome: "correct" | "incorrect" | "timeout" | "help" | null;
   outcome_label: string;
   points: number;
   taken_ms: number | null;
@@ -155,7 +155,7 @@ function RunSummary({ run }: { run: Run }) {
   );
 }
 
-const OUTCOME_ICONS = { correct: Check, incorrect: X, timeout: TimerOff };
+const OUTCOME_ICONS = { correct: Check, incorrect: X, timeout: TimerOff, help: LifeBuoy };
 
 type QuestionsProps = { questions: Question[]; operation: string | null; client: string; label: string; walk?: boolean };
 
@@ -407,7 +407,7 @@ function PosSentences({ run, client, label }: { run: PosRun; client: string; lab
               <span>Time taken {sentence.taken_ms === null ? "" : seconds(sentence.taken_ms)}</span>
               <span>Time allowed {seconds(sentence.allowed_ms)}</span>
             </p>
-            {sentence.no_try && <p>Timed out with no try: {sentence.text}</p>}
+            {sentence.no_try && <p>{sentence.outcome === "help" ? "Closed for help" : "Timed out"} with no try: {sentence.text}</p>}
             <ul className="pos-tries">
               {sentence.tries.map((one, number) => (
                 <PosTryLine key={number} sentence={sentence} one={one} number={number + 1} client={client} />

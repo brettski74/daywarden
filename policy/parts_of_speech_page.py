@@ -9,8 +9,14 @@ handles.
 
 A page load does not close the open sentence. ``?do=question`` brings it
 back with the time left on its deadline, the tries used, and his last
-submitted table. Only its deadline, an expired run, or a give-up closes it.
-A give-up that is allowed is always an abandonment.
+submitted table. Only its deadline, an expired run, a give-up, or opening help
+closes it. A give-up that is allowed is always an abandonment.
+
+A task whose rows hold a lesson part has a Help button (S049.1), from
+``policy.parts_of_speech_help``. On the question screen it closes the open
+sentence with ``POST ?do=help`` before the help page opens. Until the next
+``?do=question``, a page load answers its visit with the closed sentence's
+rows in ``help``, so the page opens help again.
 
 The dragging is ``policy/static/word_sort.js``, which the parent portal's
 parts of speech editor shares. It is inlined into the page's script, so the
@@ -28,6 +34,7 @@ from pathlib import Path
 
 from policy.hierarchy import Policy
 from policy.parts_of_speech import LABEL, WRONG, Session, format_points, segments
+from policy.parts_of_speech_help import HELP_SCRIPT, HELP_STYLE, help_html, task_lessons, try_data
 from policy.quiz import CORRECT, INCORRECT, TIMEOUT, StaleQuestion
 from policy.quiz_page import (
     ANSWER,
@@ -52,6 +59,7 @@ FLIGHT_MS = 600
 NEXT_GUARD_MS = 3000
 NEXT_WAIT_MS = 15_000
 RED_MARKS_TRY = 2
+HELP = "help"
 
 _RNG = random.Random()
 _NO_SOUNDS = SoundSets()
@@ -96,8 +104,14 @@ def show(
         "nextGuardMs": NEXT_GUARD_MS,
         "nextWaitMs": NEXT_WAIT_MS,
         "ended": ended,
+        "lessons": try_data(lessons_of(session)),
     }
     return _response(200, _document(session, config, note, line))
+
+
+def lessons_of(session: Session) -> tuple[str, ...]:
+    """Return the run's lessons: those for the lesson parts among the rows its sentences show."""
+    return task_lessons(part.name for sentence in session.settings.sentences for part in sentence.parts)
 
 
 def settle(task: Task, detail: Mapping, now: datetime) -> tuple[dict, str]:
@@ -133,7 +147,10 @@ def respond_api(
             return json_response(200, {**progress(session), "finished": True, **ended})
         if action == VISIT:
             store.save(attempt.id, session.detail)
-            return json_response(200, {**progress(session), "finished": False})
+            helped = session.help_question()
+            return json_response(
+                200, {**progress(session), "finished": False, "help": None if helped is None else helped["parts"]}
+            )
         question = session.issue(now)
         store.save(attempt.id, session.detail)
         tries = question["tries"]
@@ -151,10 +168,13 @@ def respond_api(
                 "wrong": None if last is None else last["wrong"],
                 "missed": None if last is None else last["missed"],
                 **_marks(last if len(tries) == RED_MARKS_TRY else None),
+                "help_ends": session.help_ends_run(),
                 **progress(session),
                 "finished": False,
             },
         )
+    if action == HELP:
+        return _close_for_help(policy, store, attempt, session, body, now, back)
     if action != ANSWER:
         return json_response(404, {"error": "unknown request"})
     try:
@@ -196,6 +216,33 @@ def respond_api(
             **ended,
             "sound": (sounds or _NO_SOUNDS).choose(sound),
         },
+    )
+
+
+def _close_for_help(
+    policy: Policy, store: AttemptStore, attempt: Attempt, session: Session, body: bytes, now: datetime, back: Back | None
+) -> PageResponse:
+    """End the open sentence with 0 points for help, keeping the tries already sent, with no sound."""
+    try:
+        sent = json.loads(body.decode("utf-8") or "{}")
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return json_response(400, {"error": "the request is not JSON"})
+    number = sent.get("id") if isinstance(sent, dict) else None
+    if isinstance(number, bool) or not isinstance(number, int):
+        return json_response(400, {"error": "the request names no sentence"})
+    try:
+        question, verdict = session.close_for_help(now, number)
+    except StaleQuestion:
+        store.save(attempt.id, session.detail)
+        return reload()
+    ended = {"result": None, "next": None, "practice": None, "back": None}
+    if verdict is None:
+        store.save(attempt.id, session.detail)
+    else:
+        ended = conclude(policy, store, attempt, session, verdict, now, back)
+    return json_response(
+        200,
+        {"outcome": question["outcome"], **progress(session), "finished": verdict is not None, **ended},
     )
 
 
@@ -257,6 +304,7 @@ def progress(session: Session) -> dict:
 
 
 def _document(session: Session, config: Mapping, note: str, line: str) -> str:
+    lessons = lessons_of(session)
     now = progress(session)
     points = f"{format_points(now['points'])} / {now['required']} points"
     upcoming = questions_label(now["number"], now["minimum"], now["maximum"])
@@ -279,15 +327,16 @@ def _document(session: Session, config: Mapping, note: str, line: str) -> str:
             '<button type="button" id="submit" class="big" disabled>Submit</button>\n'
             '<button type="button" id="next" class="big" disabled hidden>Next Question</button>'
         ),
-        ends=(
+        ends=help_html(lessons)
+        + (
             '<section id="failed" class="screen end" hidden>\n'
             "<h1>The sentences are finished</h1>\n"
             '<p id="failed-points"></p>\n'
             f"{end_links()}\n"
             "</section>\n"
         ),
-        style=_STYLE,
-        script=_WORD_SORT + _MODEL + _SCRIPT,
+        style=_STYLE + HELP_STYLE,
+        script=_WORD_SORT + _MODEL + HELP_SCRIPT + _SCRIPT,
         line=line,
     )
 
@@ -426,17 +475,20 @@ _SCRIPT = """\
 
   function view() {
     return {
-      phase, cells, lastWrong, dragging: sorter.dragging(), flying: sorter.flying(), confirming: !confirmBox.hidden,
+      phase, cells, lastWrong, dragging: sorter.dragging(), flying: sorter.flying(),
+      confirming: !confirmBox.hidden || helpAsking() || helpShown(),
     };
   }
 
   function refresh() {
     submitButton.disabled = !model.canSubmit(view());
+    helpSync();
   }
 
   function refocus() {
     refresh();
-    if (phase === "reveal" && !nextButton.disabled) nextButton.focus();
+    if (helpShown()) helpBack.focus();
+    else if (phase === "reveal" && !nextButton.disabled) nextButton.focus();
   }
 
   function counts(now) {
@@ -445,6 +497,7 @@ _SCRIPT = """\
 
   function end(result) {
     phase = "done";
+    helpSync();
     timing = false;
     clearTimeout(expiry);
     if (result.result === "pass") {
@@ -468,6 +521,7 @@ _SCRIPT = """\
         $("start-required").textContent = now.required + " points to pass";
         $("start-number").textContent = model.questionsText(now.number, now.minimum, now.maximum);
         counts(now);
+        if (now.help && helping) openHelp("closed", now.help, { finished: false });
         return now;
       });
 
@@ -655,7 +709,7 @@ _SCRIPT = """\
     guardTimer = setTimeout(() => {
       if (phase !== "reveal") return;
       nextButton.disabled = false;
-      if (confirmBox.hidden) nextButton.focus();
+      if (confirmBox.hidden && !helpShown()) nextButton.focus();
     }, config.nextGuardMs);
     waitTimer = setTimeout(onward, config.nextWaitMs);
   }
@@ -664,6 +718,7 @@ _SCRIPT = """\
     clearTimeout(guardTimer);
     clearTimeout(waitTimer);
     if (phase !== "feedback" && phase !== "reveal") return;
+    if (helpShown()) return;
     const result = ending;
     ending = null;
     nextButton.disabled = true;
@@ -684,6 +739,7 @@ _SCRIPT = """\
 
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Enter" || phase === "start" || phase === "done") return;
+    if (helpShown() || helpAsking()) return;
     if (event.target === giveUp || confirmBox.contains(event.target)) return;
     if (event.target && event.target.classList && event.target.classList.contains("next-task")) return;
     event.preventDefault();
@@ -693,13 +749,17 @@ _SCRIPT = """\
   });
   document.addEventListener("keydown", (event) => {
     if (phase !== "reveal" && phase !== "feedback") return;
+    if (helpShown()) return;
     if (event.key === "Tab" || event.target === giveUp || confirmBox.contains(event.target)) return;
     if (event.target === nextButton && event.key === " ") return;
     event.preventDefault();
   });
   startButton.addEventListener("click", () => {
-    if (phase === "start") ask();
+    if (phase === "start" && !helpShown()) ask();
   });
   if (config.ended) end({ ...config.ended, points: config.points, required: config.required, total: config.total });
-  else startButton.focus();
+  else {
+    startButton.focus();
+    refresh();
+  }
 """
