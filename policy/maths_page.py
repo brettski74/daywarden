@@ -111,15 +111,26 @@ _SCRIPT = """\
 """
 
 
+def toolbar_buttons() -> str:
+    """The toolbar's buttons: fraction, square root, cube root, power, and plus or minus.
+
+    Every maths page puts these inside an element with ``role="toolbar"`` and hands it to the
+    script. ``mathsField.attach`` wires a toolbar that serves one field. A page with several fields
+    wires it itself and inserts ``mathsField.TEMPLATES[button.dataset.insert]`` into the field that
+    has the cursor. The fraction button's picture is drawn by the page with ``mathsField.render``.
+    """
+    return "".join(
+        f'<button type="button" data-insert="{name}" title="{title}" aria-label="{title}"><span>{label}</span></button>'
+        for name, label, title in _BUTTONS
+    )
+
+
 def sandbox_page(question: str = "", expected: str = "", form: str = "") -> str:
     """The sandbox, with the question, expected answer, and form it starts on."""
     question = question or "\\sqrt{12}"
     expected = expected or "2\\sqrt{3}"
     form = form or "exact"
-    buttons = "".join(
-        f'<button type="button" data-insert="{name}" title="{title}" aria-label="{title}"><span>{label}</span></button>'
-        for name, label, title in _BUTTONS
-    )
+    buttons = toolbar_buttons()
     forms = ("exact", "fraction", "decimal:2", "exponent")
     options = "".join(
         f'<option value="{html.escape(value)}"{" selected" if value == form else ""}>{html.escape(value)}</option>'

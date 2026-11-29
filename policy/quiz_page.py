@@ -97,6 +97,7 @@ def document(
     style: str = "",
     ends: str = "",
     line: str = "",
+    head_extra: str = "",
 ) -> str:
     """Return a quiz page.
 
@@ -105,14 +106,15 @@ def document(
     ``ends`` is any end screen besides "Well done". ``script`` runs after
     the shared script, inside the same function. ``line`` says the attempt
     doesn't count right now. It sits above every screen, and the page uses
-    the practice palette.
+    the practice palette. ``head_extra`` is added to the head after the page's style,
+    such as the script and style tags of a library the page loads.
     """
     data = json.dumps(config).replace("</", "<\\/")
     return f"""<!DOCTYPE html>
 {html_tag(line)}
 <head>
 {head(title, SHELL_STYLE + style)}
-</head>
+{head_extra}</head>
 <body>
 {line_html(line)}<header>
 {header}
@@ -300,7 +302,7 @@ SHELL_SCRIPT = f"""\
   }
 
   function tabStops() {
-    return [...document.querySelectorAll("button, input, a[href]")].filter(
+    return [...document.querySelectorAll("button, input, a[href], math-field")].filter(
       (element) => !element.disabled && !element.readOnly && element.tabIndex >= 0 && element.getClientRects().length > 0
         && !element.closest("[inert]")
     );

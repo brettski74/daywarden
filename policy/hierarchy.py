@@ -47,7 +47,7 @@ from urllib.parse import urlparse
 
 import yaml
 
-from policy import arithmetic, capitalisation, parts_of_speech, sentence_pools, skip_counting, spelling
+from policy import arithmetic, capitalisation, maths_kinds, parts_of_speech, sentence_pools, skip_counting, spelling
 from policy.buckets import divides_day
 from policy.clients import Lookup, UnresolvedAddress, normalize_ip, resolve_address
 from policy.clock import named_zone
@@ -845,6 +845,7 @@ _QUIZ_BODIES: dict[str, Callable[[Mapping], object]] = {
     parts_of_speech.PARTS_OF_SPEECH: parts_of_speech.check_body,
     skip_counting.SKIP_COUNTING: skip_counting.parse_settings,
     spelling.SPELLING: spelling.check_body,
+    **maths_kinds.check_bodies(),
 }
 
 _QUIZ_FIELDS: dict[str, Callable[[Mapping], object]] = {

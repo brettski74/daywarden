@@ -162,7 +162,7 @@ A policy edit does not disturb a transfer until that stored time or a volume cei
 
 ## Tasks
 
-Under `tasks:`, each key is a task type, `arithmetic`, `capitalisation`, `skip_counting`, `parts_of_speech`, `spelling`, or `parent_check`, and under each type each key is a task name. Each task has the common attributes below and a `body` with the settings its type needs. Each type's subsection after this one describes its body.
+Under `tasks:`, each key is a task type, `arithmetic`, `capitalisation`, `equations`, `skip_counting`, `parts_of_speech`, `spelling`, or `parent_check`, and under each type each key is a task name. Each task has the common attributes below and a `body` with the settings its type needs. Each type's subsection after this one describes its body.
 
 ```yaml
 tasks:
@@ -556,6 +556,43 @@ tasks:
 The load fails, and the previous policy stays in force, for two pools with the same name, a task that names an unknown pool, a pool with no sentences, an empty sentence, a sentence with no capital, the same sentence twice in one pool, or a `level_of_difficulty` outside 0.5 through 10. The error names the pool, and the sentence where there is one.
 
 The run, its end conditions, and the time follow parts of speech tasks. The question shows the sentence in large lower case text, with "Click the words that need a capital letter". The first word and `I` are lower case too. A word with a letter is shaded light grey under the mouse; a word with no letter, such as `—` or `3`, cannot be clicked. Clicking a word shows it as the pool spells it, in blue, and clicking it again puts it back. A word with no capital in the pool shows with only its first letter capitalised. He submits with Submit or Enter, which do nothing when no word is clicked or nothing has changed since his last wrong try. A sentence is right when the words he clicked are exactly the words with a capital in the pool, compared by position. He has three tries worth 1, 0.5, and 0.25 points. After a wrong first or second try the page says how many clicked words should not have capitals and how many capitals he missed, and his clicks stay as they were. After a wrong third try, or when the timer empties, every word is shown as the pool spells it: a word with a capital that he clicked is blue, a word he clicked that has none and a word with a capital he did not click are red, and the rest are black. "Next Question" and Enter are ignored for the first 3 seconds of the answer. The attempt `detail` is as for parts of speech, except that `settings` holds each sentence's `sentence` and `level_of_difficulty`, and a question's `words` hold each word as the pool spells it and whether it has a `capital`, and each try holds its `clicks`, the positions of the words he clicked.
+
+### Maths tasks
+
+The grade 9 maths task types share one quiz, in `policy/maths_quiz.py` and `policy/maths_quiz_page.py`. A type adds only its own body fields and how it generates a question (`policy.maths_quiz.Kind`, registered in `policy/maths_kinds.py`). Its questions are generated when each is issued, from random numbers chosen so the answer is tidy, and are stored whole on the attempt with their answers and worked solution. The body's shared fields are `timeout`, `correct_answers_required` (default `min(7, maximum_questions)`), `minimum_questions` (default `correct_answers_required`), and `maximum_questions` (default 10, at most 50). Counts outside 1 to `maximum_questions` fail the load. The run, its pass and fail, and its timer are the parts of speech ones with `maximum_questions` in place of the runnable size, and no question repeats in an attempt.
+
+The question screen shows the question as maths, a line saying what is asked and in what answer form, a reminder to work on paper, the toolbar of the maths sandbox, and one answer field (`x =`) with an Add solution button. Submit, or Enter in the last field, marks the whole set as one try, and an empty field is ignored. A try with no answer, or an answer that cannot be read, is refused and is not a try. A try is right when the set of answers holds every solution and no others, each in simplest form for the asked answer form (`policy/maths_marking.py`). A wrong try says one hint: "Not right yet.", "You have 1 correct solution, and there are more.", "1 of your solutions is correct and 1 is not.", or "Check your signs.". An answer with the right value in the wrong form says what to fix and uses a try, but never ends the question. Points are 1, 0.5, and 0.25 for a right answer on the first, second, and third or later try. A wrong value on the third try or later ends the question with 0 points. When a question ends with 0 points the page shows the correct answers and the worked solution, and after a right answer a Show solution button opens it. A question's `tries` hold the `answers` as typed, the `verdict` (`right`, `form`, or `wrong`) and the `hint`.
+
+### Equations tasks
+
+An `equations` task generates equations to solve from **patterns**, each a question shape with a fixed method of solution. `patterns` is a list of `pattern` names with an optional `weight` (a whole number, default 1), and `solutions` lists the kinds of answer the questions may have: `integer`, `fraction`, `root`, and `decimal` (to 2 places). Left out, every pattern that can give the task's solution kinds is used with weight 1, and `solutions` is `[integer, fraction]`. `timeout` defaults to `3m`, and each question's time is the timeout times its pattern's level.
+
+| Pattern | Level | Solution kinds |
+| --- | --- | --- |
+| `one_step_add`, `one_step_multiply` | 0.5 | integer, fraction, decimal |
+| `fraction_coefficient`, `two_step` | 0.75 | integer, fraction, decimal |
+| `brackets`, `both_sides` | 1 | integer, fraction, decimal |
+| `fractions`, `squares_cancel` | 1.5 | integer, fraction, decimal |
+| `square`, `cube` | 1 | square: integer, fraction, root, decimal. cube: integer, root, decimal |
+| `square_of_binomial` | 1.5 | integer, fraction, root, decimal |
+| `isolate` | 2 | an expression in the other letters |
+
+```yaml
+tasks:
+  equations:
+    Linear equations:
+      groups: [older]
+      body:
+        patterns:
+          - { pattern: brackets, weight: 3 }
+          - { pattern: fractions, weight: 2 }
+          - { pattern: square_of_binomial, weight: 1 }
+        solutions: [integer, fraction]
+        correct_answers_required: 7
+        maximum_questions: 10
+```
+
+The load fails, naming the task and the field, for an unknown pattern or solution kind, a weight that is not a positive whole number, a pattern listed twice, a listed pattern that cannot give any of the task's solution kinds (`cube` with `solutions: [fraction]`), or a count outside its range. A fraction answer is asked in `fraction` form, an integer or root in `exact` form, and a decimal in `decimal:2` form.
 
 ### Spelling tasks
 
