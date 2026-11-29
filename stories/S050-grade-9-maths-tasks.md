@@ -1,6 +1,6 @@
 Ticket: S050
 Title: Grade 9 Maths Tasks
-Status: Refined
+Status: In Progress
 Story Points: 121
 Last Updated: 2026-11-29 06:14:21
 ---
@@ -22,7 +22,7 @@ type, taken from his worksheets and tests, are in the child story for that type.
 
 ## Done
 
-- [ ] S050.1 to S050.8 are done, and the full test suite passes on the epic branch.
+- [x] S050.1 to S050.8 are done, and the full test suite passes on the epic branch.
 - [ ] One client group can be given an `equations`, an `exponents`, an `inequalities`, and a `word_problems` task, set
       up and reviewed only through the portal, with no pool or policy file edited by hand.
 
