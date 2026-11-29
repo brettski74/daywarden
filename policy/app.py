@@ -55,6 +55,7 @@ from policy.week import Weeks
 from policy.portal import PORTAL_DIR, PortalGate, client_names, install_portal
 from policy.returns import ReturnPages, way_back
 from policy.review import QUIZ_PAGE
+from policy import maths_page
 from policy.selection import published_port, task_media_path, task_page_path
 from policy.sounds import SOUND_DIR, SOUND_PATH, load_sounds, media_type
 from policy.recordings import Recordings
@@ -224,6 +225,8 @@ def create_app() -> FastAPI:
     def favicon() -> Response:
         # The task pages' icon. Like them, it needs no parent session.
         return FileResponse(FAVICON_FILE, media_type="image/png", headers={"cache-control": "max-age=86400"})
+
+    maths_page.register(app)
 
     @app.get("/quiz")
     def quiz_page() -> Response:

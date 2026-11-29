@@ -1,0 +1,49 @@
+// The maths answer field the child's maths pages share. Loaded after mathlive.min.js.
+//
+//   mathsField.render(element, latex)         draws LaTeX as maths, with no field and no network
+//   mathsField.attach(mathField, toolbar)     sets up a <math-field> and wires a toolbar's buttons
+//
+// A toolbar button names its template in data-insert. The templates are in mathsField.TEMPLATES.
+// #? is an empty box the cursor can move to. #@ is the letter or number before the cursor, so a
+// power button after "x" makes x^[ ]. Everything loads from /maths/assets/ on the policy service.
+(function () {
+  "use strict";
+  const ASSETS = "/maths/assets/";
+  const TEMPLATES = {
+    fraction: "\\frac{#?}{#?}",
+    sqrt: "\\sqrt{#?}",
+    cbrt: "\\sqrt[3]{#?}",
+    power: "#@^{#?}",
+    pm: "\\pm",
+  };
+
+  // Fonts and sounds come from the policy service, never a CDN.
+  MathLive.MathfieldElement.fontsDirectory = ASSETS + "fonts";
+  MathLive.MathfieldElement.soundsDirectory = null;
+
+  function render(element, latex) {
+    element.innerHTML = MathLive.convertLatexToMarkup(latex);
+  }
+
+  function attach(field, toolbar) {
+    // The on-screen keyboard, its toggle, and the menu stay out of the way.
+    field.mathVirtualKeyboardPolicy = "manual";
+    field.menuItems = [];
+    field.smartFence = true;
+    field.setAttribute("aria-label", "Your answer");
+    if (toolbar) {
+      toolbar.addEventListener("mousedown", (event) => {
+        // Pressing a button must not take the cursor out of the field.
+        if (event.target.closest("button")) event.preventDefault();
+      });
+      toolbar.addEventListener("click", (event) => {
+        const button = event.target.closest("button[data-insert]");
+        if (!button) return;
+        field.executeCommand(["insert", TEMPLATES[button.dataset.insert], { format: "latex", selectionMode: "placeholder" }]);
+        field.focus();
+      });
+    }
+  }
+
+  window.mathsField = { TEMPLATES, render, attach };
+})();

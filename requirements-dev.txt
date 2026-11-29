@@ -2,3 +2,4 @@
 -r policy/requirements.txt
 pytest==9.0.3
 aiosmtpd==1.4.6
+playwright==1.65.2

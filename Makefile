@@ -13,7 +13,7 @@ DIST_DIR := dist
 PORTAL := policy/portal
 PORTAL_INSTALLED := $(PORTAL)/node_modules/.package-lock.json
 
-.PHONY: settings up down reload restart check logs show-env venv portal-deps test dist deploy help
+.PHONY: settings up down reload restart check logs show-env venv portal-deps browser-deps test dist deploy help
 
 # make help lists each target that has a "## description" on its line.
 
@@ -68,7 +68,12 @@ $(PORTAL_INSTALLED): $(PORTAL)/package.json $(PORTAL)/package-lock.json
 	cd $(PORTAL) && npm ci --no-audit --no-fund
 	touch $@
 
-test: venv portal-deps ## Run the tests, the portal's too. Pass pytest arguments with ARGS="tests/test_clips.py -q"
+# The headless Chromium the maths page tests drive. It lives in Playwright's own cache, never in
+# the container image. When the download fails the browser tests are skipped.
+browser-deps: venv ## Fetch the headless browser the maths page tests use, once
+	@[ -e $(VENV)/.browser ] || { $(VENV)/bin/playwright install chromium && touch $(VENV)/.browser; } || echo "could not fetch the browser, so the maths page tests will be skipped"
+
+test: venv portal-deps browser-deps ## Run the tests, the portal's too. Pass pytest arguments with ARGS="tests/test_clips.py -q"
 	$(VENV_PYTHON) -m pytest $(ARGS)
 
 # Builds and saves the images. Does not change make up or .env.
