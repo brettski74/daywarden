@@ -47,6 +47,7 @@ CLASSES: dict[str, tuple[str, ...]] = {
     "tasks": CRUD,
     "sentence_pools": CRUD,
     "capitalisation_pools": CRUD,
+    "word_problem_pools": CRUD,
     "attempts": (READ,),
     "usage": (READ,),
     # Read gives every file in the config directory, including sections with no read permission of their own (S047).

@@ -28,7 +28,7 @@ from pathlib import Path
 
 import yaml
 
-from policy import capitalisation, capitalisation_admin, sentence_pools
+from policy import capitalisation, capitalisation_admin, sentence_pools, word_problem_admin, word_problems
 from policy.owned import make_directory, own_like
 from policy.parts_of_speech import PARTS_OF_SPEECH, check_pool_sentence
 from policy.parts_of_speech_admin import LEVEL, level, pool_list, sentences_edit, shown_level, shown_sentences
@@ -54,6 +54,9 @@ class Flavour:
     edit: Callable[..., object]
     check: Callable[[object, float, str], object]
     unique: bool = False
+    # The key that lists the pool's items, and what the page says when there are none. Word problem pools list ``problems``.
+    items: str = "sentences"
+    empty: str = "There are no sentences. Add at least one."
 
 
 PARTS = Flavour(
@@ -64,6 +67,12 @@ CAPITALISATION = Flavour(
     sentence_pools.CAPITALISATION_DIR, capitalisation.CAPITALISATION, "capitalisation pool", "capitalisation_pool",
     capitalisation_admin.shown_sentences, capitalisation_admin.sentences_edit,
     lambda item, difficulty, where: capitalisation._pool_sentence(item, difficulty, None, where), unique=True,
+)
+WORD_PROBLEMS = Flavour(
+    sentence_pools.WORD_PROBLEMS_DIR, word_problems.WORD_PROBLEMS, "word problem pool", "word_problem_pool",
+    word_problem_admin.shown_problems, word_problem_admin.problems_edit,
+    lambda item, difficulty, where: word_problems._pool_problem(item, difficulty, None, where),
+    items="problems", empty=word_problem_admin.NO_PROBLEMS,
 )
 
 
@@ -106,7 +115,7 @@ class PoolAdmin:
         if isinstance(found, Answer):
             return found
         path, text, data = found
-        sentences, problems = self.flavour.shown(data.get("sentences"))
+        items, problems = self.flavour.shown(data.get(self.flavour.items))
         return Answer(
             200,
             {
@@ -115,11 +124,21 @@ class PoolAdmin:
                 "file": str(path),
                 "version": _version(text),
                 LEVEL: shown_level(data.get(LEVEL)),
-                "sentences": sentences,
-                "problems": problems,
+                self.flavour.items: items,
+                # What could not be shown. A word problem pool's own list is ``problems``, so its notes are ``issues``.
+                "issues" if self.flavour.items == "problems" else "problems": problems,
                 "tasks": [key.name for key in self._users(_name(data, path))],
             },
         )
+
+    def check(self, request: Mapping) -> Answer:
+        """Return what each problem sent would fail on, as a save would, without saving. Only word problem pools have problems."""
+        if self.flavour.items != "problems":
+            return Answer(404, {"error": f"A {self.flavour.label} has no problems to check."})
+        try:
+            return Answer(200, word_problem_admin.check_pool_problems(request.get("problems"), request.get(LEVEL)))
+        except ValueError as error:
+            return Answer(400, {"error": str(error)})
 
     # Changing
 
@@ -140,10 +159,11 @@ class PoolAdmin:
         directory = self.directory
         pool_id = sentence_pools.pool_id(name, directory)
         path = directory / f"{pool_id}.yaml"
-        text = f"name: {text_value(name)}\nsentences: []\n"
-        if request.get("sentences") is not None or request.get(LEVEL) is not None:
+        items = self.flavour.items
+        text = f"name: {text_value(name)}\n{items}: []\n"
+        if request.get(items) is not None or request.get(LEVEL) is not None:
             try:
-                changes = _changes({"name": name, "sentences": []}, request, self.flavour)
+                changes = _changes({"name": name, items: []}, request, self.flavour)
                 added = changes.pop(LEVEL, None)
                 if changes:
                     text = rewrite_root(text, path, changes)
@@ -284,7 +304,7 @@ class PoolAdmin:
         except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
             return Answer(400, {"error": f"{path}: {error}"})
         if not isinstance(data, Mapping):
-            return Answer(400, {"error": f"{path}: a pool file must be a mapping with name and sentences"})
+            return Answer(400, {"error": f"{path}: a pool file must be a mapping with name and {self.flavour.items}"})
         return path, text, data
 
     def _taken(self, name: str, own: Path | None = None) -> str | None:
@@ -352,14 +372,14 @@ def _changes(data: Mapping, request: Mapping, flavour: Flavour) -> dict[str, obj
         pool_level = written if isinstance(written, (int, float)) and not isinstance(written, bool) else None
     if typed is not None and (typed or "").strip() != shown_level(data.get(LEVEL)):
         changes[LEVEL] = None if pool_level is None or float(pool_level) == sentence_pools.DEFAULT_DIFFICULTY else shown_level(pool_level)
-    asked = request.get("sentences")
+    asked = request.get(flavour.items)
     if asked is not None:
         if isinstance(asked, list) and not asked:
-            raise ValueError(NO_SENTENCES)
+            raise ValueError(flavour.empty)
         effective = sentence_pools.DEFAULT_DIFFICULTY if pool_level is None else float(pool_level)  # type: ignore[arg-type]
-        edit = flavour.edit(data.get("sentences"), asked, effective)
+        edit = flavour.edit(data.get(flavour.items), asked, effective)
         if edit is not None:
-            changes["sentences"] = edit
+            changes[flavour.items] = edit
     return changes
 
 
@@ -367,7 +387,7 @@ def check_pool(path: Path, text: str, flavour: Flavour = PARTS) -> list[str]:
     """Return why a pool file's text would not load if a task named it, or nothing."""
     token = sentence_pools.use_overrides({path.resolve(): text})
     try:
-        pool = sentence_pools.load_pool(path)
+        pool = sentence_pools.load_pool(path, flavour.items)
     except ValueError as error:
         return list(problems_of(error))
     finally:
@@ -375,7 +395,7 @@ def check_pool(path: Path, text: str, flavour: Flavour = PARTS) -> list[str]:
     problems = []
     first: dict[str, int] = {}
     for number, item in enumerate(pool.sentences, 1):
-        where = f"{path}: sentences entry {number}"
+        where = f"{path}: {flavour.items} entry {number}"
         try:
             sentence = flavour.check(item, pool.difficulty, where)
         except ValueError as error:

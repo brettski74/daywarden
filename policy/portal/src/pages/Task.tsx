@@ -36,6 +36,9 @@ import {
 } from "../skipCounting";
 import { ContextBar, StatusBar, useTitle } from "../slots";
 import { PartsOfSpeechAdmin, type PosData } from "./PartsOfSpeech";
+import { MathsAdmin } from "./MathsTask";
+import { anyMathsChange, choiceChanged, listChanged, listRequest, mathsCounts, mathsProblems, problemCount, shownChoice, type MathsData, type MathsEdits } from "../maths";
+import { shownItems } from "../maths";
 import { NO_HELP_POINTS, posBlock, poolCounts, runnableSize, sameList } from "../partsOfSpeech";
 import { ArithmeticAdmin } from "./Arithmetic";
 import { SkipCountingAdmin } from "./SkipCounting";
@@ -56,6 +59,10 @@ export type TaskData = {
   parts_of_speech?: PosData;
   /** A capitalisation task's settings and pools, which has no filter of parts. */
   capitalisation?: Omit<PosData, "filter">;
+  /** A word problems task's settings and pools, which has no filter of parts either. */
+  word_problems?: Omit<PosData, "filter">;
+  /** An equations, exponents, or inequalities task's patterns or rules, choices, and settings. */
+  maths?: MathsData;
   skip_counting?: SkipData;
   arithmetic?: ArithmeticData;
 };
@@ -96,9 +103,11 @@ type Edits = {
   filter: string[] | null;
   /** A capitalisation task's help points once the parent has changed them, else null. */
   help: string[] | null;
+  /** A maths task's patterns or rules and choices once the parent has changed them, else null. */
+  maths: MathsEdits;
 };
 
-const NO_EDITS: Edits = { fields: {}, groups: null, settings: {}, moves: {}, lists: {}, directories: {}, pools: null, filter: null, help: null };
+const NO_EDITS: Edits = { fields: {}, groups: null, settings: {}, moves: {}, lists: {}, directories: {}, pools: null, filter: null, help: null, maths: null };
 const ADD_WORDS = "Add words to the new directories from the Words menu. Its Apply saves the directories with the words.";
 const ADD_WORDS_NEW = "Add words to the new directories from the Words menu, then save the new task.";
 
@@ -207,10 +216,11 @@ function pendingMoves(moves: Record<string, Pool>, words: SpellingWord[]): Recor
 function changed(data: TaskData, edits: Edits, words: SpellingWord[]): boolean {
   const differs = (shown: Record<string, string>, edited: Record<string, string>) =>
     Object.entries(edited).some(([key, value]) => value.trim() !== (shown[key] ?? "").trim());
-  const settings = (data.spelling ?? data.parts_of_speech ?? data.capitalisation ?? data.skip_counting ?? data.arithmetic)?.settings ?? {};
+  const settings = (data.spelling ?? data.parts_of_speech ?? data.capitalisation ?? data.word_problems ?? data.maths ?? data.skip_counting ?? data.arithmetic)?.settings ?? {};
   if (differs(data.fields, edits.fields) || differs(settings, edits.settings)) return true;
   if (edits.groups !== null && edits.groups.join("\n") !== data.groups.join("\n")) return true;
-  const pooled = data.parts_of_speech ?? data.capitalisation;
+  if (data.maths && anyMathsChange(data.maths, edits.maths)) return true;
+  const pooled = data.parts_of_speech ?? data.capitalisation ?? data.word_problems;
   if (pooled) {
     if (edits.pools !== null && !sameList(edits.pools, pooled.pools)) return true;
     if (data.capitalisation?.help && edits.help !== null && !sameList([...edits.help].sort(), [...data.capitalisation.help.selected].sort())) return true;
@@ -292,12 +302,15 @@ function TaskEditor({ data: given, types, restored }: { data: TaskData; types?: 
     if (!dirty || opening.current || currentLocation.pathname === nextLocation.pathname) return false;
     return otherDirty || !nextLocation.pathname.startsWith(`${taskPath(data)}/words/`);
   });
-  const pos = data.parts_of_speech ?? data.capitalisation;
-  const capital = data.capitalisation !== undefined;
+  const pos = data.parts_of_speech ?? data.capitalisation ?? data.word_problems;
+  const filterless = data.parts_of_speech === undefined;
+  const wordy = data.word_problems !== undefined;
   const posPools = edits.pools ?? pos?.pools ?? [];
   const posFilter = edits.filter ?? data.parts_of_speech?.filter ?? [];
   const helpShown = edits.help ?? data.capitalisation?.help?.selected;
-  const posProblem = pos ? posBlock(posPools, capital ? [] : posFilter) ?? (helpShown?.length === 0 ? NO_HELP_POINTS : null) : null;
+  const posProblem = pos ? posBlock(posPools, filterless ? [] : posFilter) ?? (helpShown?.length === 0 ? NO_HELP_POINTS : null) : null;
+  const maths = data.maths;
+  const mathsTrouble = maths ? mathsProblems(maths, edits.maths, edits.settings) : {};
   const skip = data.skip_counting;
   const difference = skip ? shownDifference(skip, edits.settings, edits.lists.difference) : null;
   const differenceTrouble = skip && difference ? differenceProblems(difference.rows, skip, edits.settings) : [];
@@ -309,6 +322,7 @@ function TaskEditor({ data: given, types, restored }: { data: TaskData; types?: 
       Object.keys(directoryProblems).length > 0 ||
       (difference !== null && skipBlocked(difference, differenceTrouble)) ||
       posProblem !== null ||
+      problemCount(mathsTrouble) > 0 ||
       (sums !== null && sums.count > 0);
   const fixFirst = frozen ? (problem ?? CHOOSE_TYPE) : (posProblem ?? FIX_ON_PAGE);
 
@@ -348,7 +362,20 @@ function TaskEditor({ data: given, types, restored }: { data: TaskData; types?: 
                 ...(directoriesMoved ? { directories: unsavedDirectories } : {}),
               }
             : {}),
-          ...(pos ? { settings: { ...pos.settings, ...edits.settings }, pools: posPools, ...(capital ? { ...(helpShown ? { help_points: helpShown } : {}) } : { parts_of_speech: posFilter }) } : {}),
+          ...(pos
+            ? {
+                settings: { ...pos.settings, ...edits.settings },
+                pools: posPools,
+                ...(data.capitalisation ? (helpShown ? { help_points: helpShown } : {}) : data.parts_of_speech ? { parts_of_speech: posFilter } : {}),
+              }
+            : {}),
+          ...(maths
+            ? {
+                settings: { ...maths.settings, ...edits.settings },
+                ...(listChanged(maths, edits.maths) ? { [maths.list.field]: listRequest(maths, edits.maths) } : {}),
+                ...Object.fromEntries(maths.choices.filter((choice) => choiceChanged(choice, edits.maths)).map((choice) => [choice.field, shownChoice(choice, edits.maths)])),
+              }
+            : {}),
           ...(skip ? { settings: { ...skip.settings, ...edits.settings }, lists } : {}),
           ...(data.arithmetic ? { settings: { ...data.arithmetic.settings, ...edits.settings }, lists } : {}),
           confirmed,
@@ -356,7 +383,7 @@ function TaskEditor({ data: given, types, restored }: { data: TaskData; types?: 
         post,
       );
     },
-    [fetcher, data, edits, dirty, held, fixFirst, pos, posPools, posFilter, helpShown, skip, difference, sums, naming, draft, renaming, creating, frozen, name, chosen, moving, directoriesMoved, unsavedDirectories],
+    [fetcher, data, edits, dirty, held, fixFirst, pos, posPools, posFilter, helpShown, maths, skip, difference, sums, naming, draft, renaming, creating, frozen, name, chosen, moving, directoriesMoved, unsavedDirectories],
   );
 
   /** Change a number list's rows. A list not yet touched, or the default list, starts from the rows on show. */
@@ -645,16 +672,34 @@ function TaskEditor({ data: given, types, restored }: { data: TaskData; types?: 
               }}
               onMade={(message) => setResult({ intent: "record", ok: true, message, warnings: [] })}
             />
+          ) : maths ? (
+            <MathsAdmin
+              type={data.type}
+              data={maths}
+              edits={edits.maths}
+              settings={edits.settings}
+              problems={mathsTrouble}
+              onSetting={setSetting}
+              onItem={(id, change) =>
+                setEdits((current) => {
+                  const now = current.maths ?? { items: {}, choices: {} };
+                  const row = shownItems(maths, now).find((each) => each.item.id === id);
+                  return { ...current, maths: { ...now, items: { ...now.items, [id]: { on: row?.on ?? false, weight: row?.weight ?? "", ...change } } } };
+                })
+              }
+              onChoice={(field, ids) => setEdits((current) => ({ ...current, maths: { items: current.maths?.items ?? {}, choices: { ...(current.maths?.choices ?? {}), [field]: ids } } }))}
+            />
           ) : pos ? (
             <PartsOfSpeechAdmin
               data={pos}
               settings={edits.settings}
               pools={posPools}
-              filter={capital ? null : posFilter}
+              filter={filterless ? null : posFilter}
+              problems={wordy}
               onSetting={setSetting}
               onPools={(next) => setEdits((current) => ({ ...current, pools: sameList([...next].sort(), [...pos.pools].sort()) ? null : next }))}
               onFilter={(next) => setEdits((current) => ({ ...current, filter: next }))}
-              helpShown={capital ? helpShown : undefined}
+              helpShown={data.capitalisation ? helpShown : undefined}
               onHelp={(next) => setEdits((current) => ({ ...current, help: next }))}
             />
           ) : skip && difference ? (
@@ -685,7 +730,8 @@ function TaskEditor({ data: given, types, restored }: { data: TaskData; types?: 
         {result && <Outcome result={result} />}
         {result && !result.ok && result.spelling && <span className="status-refused">{creating ? ADD_WORDS_NEW : ADD_WORDS}</span>}
         {listing && <span>{counts(listing.words, pool)}</span>}
-        {pos && <span>{poolCounts(posPools, runnableSize(pos, posPools))}</span>}
+        {pos && <span>{poolCounts(posPools, runnableSize(pos, posPools), wordy ? "problem" : "sentence")}</span>}
+        {maths && <span>{mathsCounts(mathsTrouble)}</span>}
         {difference && <span>{skipCounts(difference, differenceTrouble)}</span>}
         {sums && <span>{problemsText(sums)}</span>}
       </StatusBar>

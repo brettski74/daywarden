@@ -30,7 +30,7 @@ from collections.abc import Mapping
 from datetime import datetime
 from pathlib import Path
 
-from policy import arithmetic_page, capitalisation_page, parts_of_speech_page, skip_counting_page, spelling_page
+from policy import arithmetic_page, capitalisation_page, maths_kinds, maths_quiz_page, parts_of_speech_page, skip_counting_page, spelling_page
 from policy.arithmetic import ARITHMETIC
 from policy.capitalisation import CAPITALISATION
 from policy.child_page import counting_line, head, html_tag
@@ -72,6 +72,7 @@ _QUIZZES = {
     PARTS_OF_SPEECH: parts_of_speech_page,
     SKIP_COUNTING: skip_counting_page,
     SPELLING: spelling_page,
+    **{name: maths_quiz_page for name in maths_kinds.KINDS},
 }
 
 

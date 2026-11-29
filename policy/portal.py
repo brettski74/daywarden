@@ -44,6 +44,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Red
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
+from policy import maths_page
 from policy.accounts import COOKIE_NAME, Accounts, Parent, cookie_value
 from policy.hierarchy import Policy
 from policy.recordings import LONGEST_TAKE_BYTES, TOO_LONG, RecordingError, Recordings, cut_settings, take_type
@@ -53,6 +54,7 @@ from policy.review import (
     attempts_report,
     confusions_report,
     facts_report,
+    maths_patterns_report,
     record_parent_check,
     trend_report,
     words_report,
@@ -60,7 +62,8 @@ from policy.review import (
 from policy.sounds import media_type
 from policy.spelling_directories import from_query
 from policy.policy_admin import PolicyChanges
-from policy.pool_admin import CAPITALISATION, PoolAdmin
+from policy import maths_page
+from policy.pool_admin import CAPITALISATION, WORD_PROBLEMS, PoolAdmin
 from policy.task_admin import TaskAdmin, missing
 from policy.task_create import TaskChanges
 from policy.tasks import AttemptStore, TaskKey
@@ -77,7 +80,7 @@ BUILT = "build/"
 # A sign-in body holds a username, a password of at most 200 characters, and the page to return to.
 _LONGEST_SIGN_IN = 4096
 # The Forgot password, Reset password, and Password help pages are no place to return to after a sign-in.
-_NOT_PAGES = frozenset({"api", "build", "login", "forgot", "reset", "password-help"})
+_NOT_PAGES = frozenset({"api", "build", "maths", "login", "forgot", "reset", "password-help"})
 CLOSED = "The parent portal is closed until a parent account is added."
 _SIGNED_OUT = "Sign in to see this."
 _HTTPS_ONLY = """<!DOCTYPE html>
@@ -102,6 +105,7 @@ REVIEWER_ADDRESSES = frozenset(
         ("GET", "/parent/api/attempts"),
         ("GET", "/parent/api/attempts/tasks/{kind}/{name}"),
         ("GET", "/parent/api/attempts/facts/{operation}"),
+        ("GET", "/parent/api/attempts/maths/{kind}"),
         ("GET", "/parent/api/attempts/words"),
         ("GET", "/parent/api/attempts/parts-of-speech"),
         ("GET", "/parent/api/attempts/{attempt_id}"),
@@ -234,6 +238,7 @@ def install_portal(
     pools = PoolAdmin(tasks) if tasks is not None else None
     policy_changes = PolicyChanges(tasks) if tasks is not None else None
     capitalisation_pools = PoolAdmin(tasks, CAPITALISATION) if tasks is not None else None
+    word_problem_pools = PoolAdmin(tasks, WORD_PROBLEMS) if tasks is not None else None
     gate = PortalGate(accounts, loaded)
     guard = gate.guard
     acting = gate.acting
@@ -326,6 +331,25 @@ def install_portal(
                 attempts,
                 client_names(policy),
                 operation,
+                now=now.clock.local(),
+                timezone=None if policy is None else policy.timezone,
+                pairs=list(request.query_params.multi_items()),
+            ),
+        )
+
+    @app.get("/parent/api/attempts/maths/{kind}")
+    async def attempt_maths_patterns(request: Request, kind: str) -> Response:
+        _username, refused = guard(request)
+        if refused is not None:
+            return refused
+        now = loaded()
+        policy = now.policy
+        return _json(
+            200,
+            maths_patterns_report(
+                attempts,
+                client_names(policy),
+                kind,
                 now=now.clock.local(),
                 timezone=None if policy is None else policy.timezone,
                 pairs=list(request.query_params.multi_items()),
@@ -671,6 +695,19 @@ def install_portal(
     pool_routes("parts-of-speech-pools", pools, "Parts of speech")
     pool_routes("capitalisation-pools", capitalisation_pools, "Capitalisation")
 
+    # The live check of a word problem pool page. It is registered before the pool routes, whose {pool_id} would match it.
+    @app.post("/parent/api/word-problem-pools/check")
+    async def word_problem_check(request: Request) -> Response:
+        body, _username, refused = await acting(request)
+        if refused is not None:
+            return refused
+        if word_problem_pools is None:
+            return _json(404, {"error": "Word problem pools cannot be edited here."})
+        answer = word_problem_pools.check(body)
+        return _json(answer.status, answer.body)
+
+    pool_routes("word-problem-pools", word_problem_pools, "Word problem")
+
     @app.get("/parent/api/new-task/audio/{pool}/{file_name}")
     async def new_task_audio(request: Request, pool: str, file_name: str) -> Response:
         _username, refused = guard(request)
@@ -820,6 +857,16 @@ def install_portal(
         if request.url.scheme != "https":
             return _https_only()
         return RedirectResponse(HOME, status_code=308)
+
+    @app.get("/parent/maths/{name:path}")
+    async def portal_maths(request: Request, name: str) -> Response:
+        # The maths library the child's pages use, served from the parent port so the portal draws maths with the same code (S050.6).
+        if request.url.scheme != "https":
+            return _https_only()
+        found = (maths_page.ASSET_DIR / name).resolve()
+        if maths_page.ASSET_DIR not in found.parents or not found.is_file() or found.suffix not in maths_page.PUBLIC_TYPES:
+            return PlainTextResponse("not found", status_code=404)
+        return FileResponse(found, media_type=maths_page.PUBLIC_TYPES[found.suffix], headers={"cache-control": "max-age=3600"})
 
     @app.get("/parent/{path:path}")
     async def portal_page(request: Request, path: str) -> Response:

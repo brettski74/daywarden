@@ -6,7 +6,7 @@
 # cut-clips are linked into ~/bin. Every dependency is checked first, and
 # nothing changes when a required one is missing. .env, config/policy.yaml,
 # and config/bypass.txt are created only when missing and never overwritten.
-# The files in config/tasks.d, config/parts_of_speech_pools, and config/capitalisation_pools are created
+# The files in config/tasks.d, config/parts_of_speech_pools, config/capitalisation_pools, and config/word_problem_pools are created
 # only along with a new policy.yaml. The package's copies are always installed
 # beside them as .sample files.
 # A config directory with no git history gets one, with what is there as
@@ -474,7 +474,7 @@ if [ -d "$package/config/tasks.d" ]; then
 fi
 # The sample tasks name the sample pools, so the pools go with them.
 # A pool file's .sample copy is not loaded: only .yaml and .yml files are.
-for folder in parts_of_speech_pools capitalisation_pools; do
+for folder in parts_of_speech_pools capitalisation_pools word_problem_pools; do
     [ -d "$package/config/$folder" ] || continue
     mkdir -p -- "$root/config/$folder"
     for sample in "$package/config/$folder"/*; do

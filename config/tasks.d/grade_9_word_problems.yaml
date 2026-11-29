@@ -1,0 +1,7 @@
+tasks:
+  word_problems:
+    Grade 9 Word Problems:
+      groups: [default]
+      body:
+        timeout: 5m
+        pools: ["Grade 9 word problems sample"]

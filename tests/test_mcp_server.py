@@ -393,8 +393,8 @@ def test_an_approved_agent_initializes_and_lists_its_tools(service):
     assert status == 200
     assert json.loads(body)["result"]["serverInfo"]["name"] == "daywarden"
     assert tool_names(service, tokens["access_token"]) == [
-        "list_tasks", "get_task", "list_attempts", "get_task_trend", "get_arithmetic_facts", "get_spelling_words",
-        "get_parts_of_speech_confusions", "get_attempt", "get_usage", "list_requests",
+        "list_tasks", "get_task", "list_attempts", "get_task_trend", "get_arithmetic_facts", "get_maths_patterns", "get_spelling_words",
+        "get_parts_of_speech_confusions", "get_attempt", "get_usage", "list_requests", "preview_maths_task",
     ]
     assert [entry["outcome"] for entry in activity(service, cookie)] == ["approved"]
 
@@ -758,6 +758,26 @@ def test_get_arithmetic_facts_gives_the_facts_page_with_its_all_time_figures(ser
     fact = found["facts"]["facts"][0]
     assert (fact["asked"], fact["all_time"]["asked"], fact["all_time"]["run"], fact["all_time"]["weight"]) == (1, 2, 0, 4.333)
     assert found["slow"]["text"].startswith("Slow boost starts once 10 facts")
+
+
+def test_get_maths_patterns_gives_the_pattern_summary_page(service):
+    from policy.tasks import AttemptStore, TaskKey
+
+    now = datetime(2026, 11, 17, 18, 0, tzinfo=ZONE)
+    at(service, now)
+    tries = [{"answers": ["3"], "verdict": "right", "hint": "", "expired": False, "received_ms": 4000}]
+    asked = [{"run": 1, "pattern": "brackets", "latex": "x=3", "outcome": "correct", "tries": tries, "correct_try": 1, "points": 1}]
+    with AttemptStore(service.state.database) as store:
+        started = now - timedelta(days=2)
+        detail = {"settings": {}, "runs": [{"run": 1}], "questions": asked}
+        store.record("younger", TaskKey("equations", "linear"), "abandoned", started, started_at=started, detail=detail)
+    cookie = sign_in(service)
+    _client, tokens = connect(service, cookie)
+    found = tool_answer(service, tokens["access_token"], "get_maths_patterns", {"client": "younger", "type": "equations", "period": "past_week"})
+    _status, body, _headers = call(service, "GET", "/parent/api/attempts/maths/equations", query="client=younger&range=past-week", cookie=cookie)
+    assert found == json.loads(body)
+    row = found["patterns"]["rows"][0]
+    assert (row["label"], row["asked"], row["first"], row["median_ms"]) == ("Brackets", 1, 1, 4000)
 
 
 def test_get_spelling_words_gives_the_words_page_and_a_named_words_misspellings_and_attempts(service):

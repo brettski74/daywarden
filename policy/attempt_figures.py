@@ -41,7 +41,8 @@ from policy.skip_counting import parse_settings as skip_counting_settings
 from policy.spelling import CURRENT, REVISION
 from policy.spelling_words import SPELLING
 
-TYPES = (ARITHMETIC, CAPITALISATION, PARTS_OF_SPEECH, SKIP_COUNTING, SPELLING)
+MATHS_TYPES = ("equations", "exponents", "inequalities", "word_problems")
+TYPES = (ARITHMETIC, CAPITALISATION, *MATHS_TYPES, PARTS_OF_SPEECH, SKIP_COUNTING, SPELLING)
 
 
 @dataclass(frozen=True)
@@ -158,7 +159,7 @@ def _pass_mark(task_type: str, settings: Mapping) -> int | None:
 
 
 def _maximum(task_type: str, settings: Mapping) -> int | None:
-    if task_type in (CAPITALISATION, PARTS_OF_SPEECH, SKIP_COUNTING):
+    if task_type in (CAPITALISATION, PARTS_OF_SPEECH, SKIP_COUNTING, *MATHS_TYPES):
         return _whole(settings.get("maximum_questions"))
     return None
 

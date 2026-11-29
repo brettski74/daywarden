@@ -86,6 +86,10 @@ class ListEdit:
     flow: bool = False
 
 
+class Rendered(str):
+    """A list item's mapping already written as block YAML, such as a word problem. Its first line follows the dash."""
+
+
 class Quoted(str):
     """Text always written quoted, such as a time window's clock, which the loader reads only when quoted."""
 
@@ -484,6 +488,9 @@ def _list_entry(key: str, edit: ListEdit, indent: str, step: int) -> str:
 
 def _list_item(data: object, indent: str, step: int, *, flow: bool = False) -> str:
     """Return one block list item, its dash at ``indent``. ``flow`` writes it on one line."""
+    if isinstance(data, Rendered):
+        first, *rest = data.splitlines()
+        return f"{indent}- {first}\n" + "".join(f"{indent}  {line}\n" if line else "\n" for line in rest)
     if flow or not isinstance(data, Mapping) or not data:
         return f"{indent}- {_value(data)}\n"
     inner = indent + "  "

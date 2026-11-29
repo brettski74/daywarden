@@ -162,7 +162,7 @@ A policy edit does not disturb a transfer until that stored time or a volume cei
 
 ## Tasks
 
-Under `tasks:`, each key is a task type, `arithmetic`, `capitalisation`, `skip_counting`, `parts_of_speech`, `spelling`, or `parent_check`, and under each type each key is a task name. Each task has the common attributes below and a `body` with the settings its type needs. Each type's subsection after this one describes its body.
+Under `tasks:`, each key is a task type, `arithmetic`, `capitalisation`, `equations`, `skip_counting`, `parts_of_speech`, `spelling`, or `parent_check`, and under each type each key is a task name. Each task has the common attributes below and a `body` with the settings its type needs. Each type's subsection after this one describes its body.
 
 ```yaml
 tasks:
@@ -191,9 +191,11 @@ A spelling task's page chooses its four directory fields, `current_dir`, `revisi
 
 A spelling task's words are set up at `/parent/tasks/spelling/<name>/words/<mode>`, opened from the Words menu on its page, and applied the same way. Replace Current, `replace-current`, is a new week: Apply moves the current words that are not on the list to revision. Add to Current, `add-current`, and Add to Revision, `add-revision`, move no word that is not listed. In every mode Apply is checked first with every word already in its new pool and every kept clip already in place. It moves each listed word into the mode's pool, writes each kept clip there in place of the word's older clip of that kind, and gives an existing plain word, such as `read`, the next free number when the list adds a new numbered meaning of it, such as `read.1`. Every step is a rename, and an older clip is moved aside into the setup until Apply has gone through, so a failure partway moves everything back and keeps the setup. A task has one setup in progress at a time. A setup started while the task's page shows unsaved directories works against those directories, and Apply writes them to the policy file with the words. A new spelling task on Create New Task has the Words menu once its name and type are locked in, because a task pointed at new, empty directories cannot be written until its pools have words. Its setup's Apply only moves the words into the setup's directories and writes no policy file, then goes back to Create New Task with the name, type, and directories filled in again, so a second setup can fill the other pool before Save writes the task. A change to the directories, `current_required`, or `revision_required` made with Apply is written, applied, and committed as a save is. The old `/week` address opens Replace Current.
 
+A maths task's page (S050.6) lists the type's patterns or rules, each with an example question the server draws, a checkbox, and a weight. Saving writes `patterns` or `rules` as one flow mapping per entry (`- { pattern: brackets, weight: 3 }`), and `solutions` or `bases` as a name list. A list or choice the page leaves as the file has it, or as the type defaults it when the file leaves it out, leaves the file as it was, and a choice set to its default removes the field. A word problems task's page has its `pools` and settings, as a capitalisation task's has.
+
 ### Creating and renaming a task from the parent portal
 
-Create New Task, at the top of Task Administration, opens `/parent/new-task`. The parent types a name and chooses one of the types `arithmetic`, `parts_of_speech`, `skip_counting`, or `spelling`. A `parent_check` task is not made there. The first Save locks in the name and type and writes nothing. Then the type's own fields open, starting from an empty body, and the next Save writes the task. It is checked, applied, and committed as any save is, as `<time> <parent>: created task <type>/<name>`. The new task goes in a file of its own in `tasks.d` beside the root policy file. When there is no `tasks.d`, the save makes it. When the root policy file does not include `tasks.d`, the save adds it to the root file's `include` list, or adds an `include` list holding it, and the rest of that file stays as it was. Both files are in the one commit. The new file holds only `tasks:` and the one task, with empty fields left out.
+Create New Task, at the top of Task Administration, opens `/parent/new-task`. The parent types a name and chooses one of the types `arithmetic`, `capitalisation`, `equations`, `exponents`, `inequalities`, `parts_of_speech`, `skip_counting`, `spelling`, or `word_problems`. A `parent_check` task is not made there. The first Save locks in the name and type and writes nothing. Then the type's own fields open, starting from an empty body, and the next Save writes the task. It is checked, applied, and committed as any save is, as `<time> <parent>: created task <type>/<name>`. The new task goes in a file of its own in `tasks.d` beside the root policy file. When there is no `tasks.d`, the save makes it. When the root policy file does not include `tasks.d`, the save adds it to the root file's `include` list, or adds an `include` list holding it, and the rest of that file stays as it was. Both files are in the one commit. The new file holds only `tasks:` and the one task, with empty fields left out.
 
 A task's page has Rename beside Save. A rename changes only the task's key in its file, keeping the file's comments and layout, and is committed as `<time> <parent>: renamed task <type>/<old> to <type>/<new>`. When the task is the only one in a file in `tasks.d`, the file is renamed to the new name's file name as well, in the same commit, so `git log --follow` on the new file shows its earlier versions. A task in the root policy file, in a file outside `tasks.d`, or sharing a file with another task keeps its file. The task's stored attempts move to the new name, so its passes, cooldowns, skip days, pass count, and any attempt in progress carry on, and a spelling task's new week's setup moves with it. Each step is taken back when a later one fails, and nothing is renamed.
 
@@ -556,6 +558,115 @@ tasks:
 The load fails, and the previous policy stays in force, for two pools with the same name, a task that names an unknown pool, a pool with no sentences, an empty sentence, a sentence with no capital, the same sentence twice in one pool, or a `level_of_difficulty` outside 0.5 through 10. The error names the pool, and the sentence where there is one.
 
 The run, its end conditions, and the time follow parts of speech tasks. The question shows the sentence in large lower case text, with "Click the words that need a capital letter". The first word and `I` are lower case too. A word with a letter is shaded light grey under the mouse; a word with no letter, such as `—` or `3`, cannot be clicked. Clicking a word shows it as the pool spells it, in blue, and clicking it again puts it back. A word with no capital in the pool shows with only its first letter capitalised. He submits with Submit or Enter, which do nothing when no word is clicked or nothing has changed since his last wrong try. A sentence is right when the words he clicked are exactly the words with a capital in the pool, compared by position. He has three tries worth 1, 0.5, and 0.25 points. After a wrong first or second try the page says how many clicked words should not have capitals and how many capitals he missed, and his clicks stay as they were. After a wrong third try, or when the timer empties, every word is shown as the pool spells it: a word with a capital that he clicked is blue, a word he clicked that has none and a word with a capital he did not click are red, and the rest are black. "Next Question" and Enter are ignored for the first 3 seconds of the answer. The attempt `detail` is as for parts of speech, except that `settings` holds each sentence's `sentence` and `level_of_difficulty`, and a question's `words` hold each word as the pool spells it and whether it has a `capital`, and each try holds its `clicks`, the positions of the words he clicked.
+
+### Word problems tasks
+
+A `word_problems` task draws problems from named **word problem pools**, on the maths quiz of the next section (`policy/word_problems.py`, `policy/word_problems_page.py`). Each pool is a YAML file under `word_problem_pools/` beside the root policy file, stored, named, loaded, and identified as a parts of speech pool is: the file name is a stable id, the pool's `name` is what tasks list, only pools a `word_problems` task names are loaded, and two pools with the same name are a load error that names both files. A pool has `name`, an optional `level_of_difficulty` (0.5 to 10), and `problems`. The body is `pools`, `timeout` (default `3m`; a problem's time is the pool or problem level times it), `correct_answers_required`, `minimum_questions`, and `maximum_questions`, with their defaults, ranges, and selection (uniformly, no repeats in a run) as in the other pooled tasks. All maths is LaTeX. In a YAML flow mapping (`{ ... }`) a LaTeX value that contains braces must be quoted.
+
+A **word problem** has `text`, `variables` (the reference solution, letters to numbers), `equations`, `quantities`, and `steps`. A quantity has `name`, `value` (LaTeX in the variables), and optionally `unit`, `asked: true`, and `places` (answer to that many decimal places, otherwise exact). At least one quantity is asked. A quantity the problem does not ask for or need is a distractor. A **formula problem** has `text`, `formulas` (shown), `equation` (the relation the text describes), `known` (letters to numbers), `isolate`, `isolated` (`h = ...`), `answer` (`value`, which is the `isolate` letter, `places`, and `unit`), and `steps`. A step is `note` and optional `maths`, which may be a chain `a = b = c`.
+
+```yaml
+# word_problem_pools/grade-9.yaml
+name: Grade 9 word problems
+level_of_difficulty: 3
+problems:
+  - text: Eason has 16 coins made up of quarters and dimes. Zoe has twice as many dimes and 1/3 as many quarters. If they both have the same amount of money, how many coins does Zoe have?
+    variables: { d: 10 }
+    equations:
+      - 10d + 25(16 - d) = 20d + 25\cdot\frac{16 - d}{3}
+    quantities:
+      - { name: "Eason's dimes", value: d }
+      - { name: "Zoe's coins", value: '2d + \frac{16 - d}{3}', unit: coins, asked: true }
+    steps:
+      - { note: "Let d be Eason's dimes", maths: "10d + 25(16 - d) = 20d + 25\\cdot\\frac{16 - d}{3}" }
+```
+
+The load fails, naming the pool and the problem (`pool 'Name' problems entry 2: ...`), for two pools with the same name, no problems, maths that cannot be read, a word problem whose equations do not have exactly one solution or whose solution is not `variables` (the message gives the equations' solution), a quantity or step that uses a letter the problem does not have or does not work out to a single number, no asked quantity, two quantities with the same name, a formula problem whose `isolated` is not equal to what `equation` gives for the letter, and a step whose maths does not hold for the solution. The check is algebraic only (SymPy); it cannot tell whether a quantity or step matches the words.
+
+A run stores the problems it started with (`problems` and `pools` in its settings), so editing a pool does not change a run. A question is stored whole on the attempt: `kind` (`word` or `formula`), `text`, `level`, `quantities` (`name`, `value`, `unit`, `asked`, `places`), `variables`, `equations`, `formulas`, `isolate`, `isolated`, `answer`, `answers` (the expected LaTeX of each asked quantity), `forms`, `shown`, and `steps` (`note`, `latex`). Each try's `answers` is what he sent: `{variables: [{letter, quantity}], equations, answers}` for a word problem (`quantity` is the position of the quantity in `quantities`), or `{isolated, answer}` for a formula problem. His equations are right when they use only his variables, have exactly one real solution, and that solution gives each variable the value of the quantity it stands for. A wrong try says "Your equations don't have exactly one solution.", "Your equations give the wrong value for <quantity>.", or "Your equations are right. Check your answer."; a formula problem says which of the expression and the answer is wrong. A try with a variable row left unfinished, a letter used but not defined, a repeated letter, no variable, no equation, or maths that cannot be read is refused and is not a try. Points, the timer, resume, and pass and fail are as in Maths tasks.
+
+### Maths tasks
+
+The grade 9 maths task types share one quiz, in `policy/maths_quiz.py` and `policy/maths_quiz_page.py`. A type adds only its own body fields and how it generates a question (`policy.maths_quiz.Kind`, registered in `policy/maths_kinds.py`). Its questions are generated when each is issued, from random numbers chosen so the answer is tidy, and are stored whole on the attempt with their answers and worked solution. The body's shared fields are `timeout`, `correct_answers_required` (default `min(7, maximum_questions)`), `minimum_questions` (default `correct_answers_required`), and `maximum_questions` (default 10, at most 50). Counts outside 1 to `maximum_questions` fail the load. The run, its pass and fail, and its timer are the parts of speech ones with `maximum_questions` in place of the runnable size, and no question repeats in an attempt.
+
+The question screen shows the question as maths, a line saying what is asked and in what answer form, a reminder to work on paper, the toolbar of the maths sandbox, and one answer field (`x =`) with an Add solution button. Submit, or Enter in the last field, marks the whole set as one try, and an empty field is ignored. A try with no answer, or an answer that cannot be read, is refused and is not a try. A try is right when the set of answers holds every solution and no others, each in simplest form for the asked answer form (`policy/maths_marking.py`). A wrong try says one hint: "Not right yet.", "You have 1 correct solution, and there are more.", "1 of your solutions is correct and 1 is not.", or "Check your signs.". An answer with the right value in the wrong form says what to fix and uses a try, but never ends the question. Points are 1, 0.5, and 0.25 for a right answer on the first, second, and third or later try. A wrong value on the third try or later ends the question with 0 points. When a question ends with 0 points the page shows the correct answers and the worked solution, and after a right answer a Show solution button opens it. A question's `tries` hold the `answers` as typed, the `verdict` (`right`, `form`, or `wrong`) and the `hint`.
+
+### Equations tasks
+
+An `equations` task generates equations to solve from **patterns**, each a question shape with a fixed method of solution. `patterns` is a list of `pattern` names with an optional `weight` (a whole number, default 1), and `solutions` lists the kinds of answer the questions may have: `integer`, `fraction`, `root`, and `decimal` (to 2 places). Left out, every pattern that can give the task's solution kinds is used with weight 1, and `solutions` is `[integer, fraction]`. `timeout` defaults to `3m`, and each question's time is the timeout times its pattern's level.
+
+| Pattern | Level | Solution kinds |
+| --- | --- | --- |
+| `one_step_add`, `one_step_multiply` | 0.5 | integer, fraction, decimal |
+| `fraction_coefficient`, `two_step` | 0.75 | integer, fraction, decimal |
+| `brackets`, `both_sides` | 1 | integer, fraction, decimal |
+| `fractions`, `squares_cancel` | 1.5 | integer, fraction, decimal |
+| `square`, `cube` | 1 | square: integer, fraction, root, decimal. cube: integer, root, decimal |
+| `square_of_binomial` | 1.5 | integer, fraction, root, decimal |
+| `isolate` | 2 | an expression in the other letters |
+
+```yaml
+tasks:
+  equations:
+    Linear equations:
+      groups: [older]
+      body:
+        patterns:
+          - { pattern: brackets, weight: 3 }
+          - { pattern: fractions, weight: 2 }
+          - { pattern: square_of_binomial, weight: 1 }
+        solutions: [integer, fraction]
+        correct_answers_required: 7
+        maximum_questions: 10
+```
+
+The load fails, naming the task and the field, for an unknown pattern or solution kind, a weight that is not a positive whole number, a pattern listed twice, a listed pattern that cannot give any of the task's solution kinds (`cube` with `solutions: [fraction]`), or a count outside its range. A fraction answer is asked in `fraction` form, an integer or root in `exact` form, and a decimal in `decimal:2` form.
+
+### Exponents tasks
+
+An `exponents` task generates expressions to simplify with the exponent laws. `rules` is a list of `rule` names with an optional `weight` (a whole number, default 1), `bases` lists `numbers` and `letters` (default both), and `max_rules` (1 to 3, default 2) is the most laws one question combines. Each question uses between 1 and `max_rules` laws, the first drawn by weight and the others from the listed rules, and its time is the `timeout` (default `3m`) times 0.5, 1, or 1.5 for one, two, or three laws, counting a power of a power inside. Left out, `rules` is every rule with weight 1.
+
+| Rule | Law |
+| --- | --- |
+| `product` | aᵐ · aⁿ = aᵐ⁺ⁿ |
+| `quotient` | aᵐ / aⁿ = aᵐ⁻ⁿ |
+| `power_of_power` | (aᵐ)ⁿ = aᵐⁿ |
+| `power_of_product` | (ab)ᵐ = aᵐbᵐ |
+| `power_of_quotient` | (a/b)ᵐ = aᵐ/bᵐ |
+| `zero` | a⁰ = 1 |
+
+```yaml
+tasks:
+  exponents:
+    Exponent laws:
+      groups: [older]
+      body:
+        rules:
+          - { rule: product, weight: 2 }
+          - { rule: quotient, weight: 2 }
+          - { rule: power_of_product, weight: 1 }
+        bases: [numbers, letters]
+        max_rules: 2
+```
+
+Number bases are 2, 3, 5, 10, and -2, and letter bases are a, b, x, and y. A question uses one kind of base. Every exponent is a whole number from 0 to 20, with no negative exponents. The question is asked in `exponent` form with one answer field and no Add solution button. Powers of numbers stay powers (2⁷, not 128), and a coefficient that comes from multiplying coefficients is worked out (6a⁵b²). A power of a power is also used inside a power of a product or quotient when the base inside already has an exponent, and it counts toward `max_rules`: no question needs more laws in all than `max_rules`. When there is no room for it, the bases inside are raised from exponent 1, as in (x/3)³. A combination of rules that would always need more laws than `max_rules` is never asked. Under the default of 2, a power of a quotient is asked alone or with a power of a power or a zero exponent, because a product, quotient, or power of a product inside it always leaves a power to raise. The worked solution names every law it uses. The load fails, naming the task and the field, for an unknown rule or base, a weight that is not a positive whole number, a rule listed twice, or `max_rules` outside 1 to 3.
+
+### Inequalities tasks
+
+An `inequalities` task generates inequalities to solve, with the same body fields, defaults, timer, tries, and points as equations. `patterns` are `one_step` (level 0.5), `negative_coefficient`, `brackets`, `root` (level 1), and `compound` (level 1.5), each with an optional `weight`. `solutions` are `integer`, `fraction`, and `root` and describe the end points (`compound` gives integer and fraction, `one_step`, `negative_coefficient` and `brackets` the same, `root` all three). `answer_form` is `inequality`, `interval`, `both` (the default, two labelled fields that must both be right), or `mixed` (one of the first two, at random, for each question).
+
+```yaml
+tasks:
+  inequalities:
+    Inequalities:
+      groups: [older]
+      body:
+        patterns: [brackets, negative_coefficient, compound]
+        solutions: [integer, fraction]
+        answer_form: mixed
+```
+
+The answer is read as bounds on the letter, so `-1 <= x` is `x >= -1` and `26/5 < x <= 18` is two bounds. A wrong try gets one hint for the first thing wrong: "Check the end point.", "Check which way the inequality points.", or "Check whether the end point is included.", and `[-1, ∞]` says "∞ always takes a round bracket." An answer in the wrong shape (an interval with no brackets, an interval in the inequality field) is refused and is not a try. The worked solution shows a sign reversal and ends with the answer in both forms. A question stores `ask` (what was asked), `variable` (its letter), `fields` (the labels of the answer fields), and `tools` (the extra toolbar buttons), and its `letter` is null because the fields have no `x =` label.
 
 ### Spelling tasks
 

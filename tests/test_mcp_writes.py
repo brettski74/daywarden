@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT))
 
 from test_mcp_server import activity, call_tool, connect, sign_in, tool_answer, tool_names  # noqa: E402
 
+import word_pools  # noqa: E402
 from asgi import call  # noqa: E402
 from policy.accounts import Accounts  # noqa: E402
 from policy.sentence_pools import CAPITALISATION_DIR, pools_directory, write_pool  # noqa: E402
@@ -70,6 +71,7 @@ permissions:
   tasks: [create, read, update, delete]
   sentence_pools: [create, read, update, delete]
   capitalisation_pools: [create, read, update, delete]
+  word_problem_pools: [create, read, update, delete]
 """
 CAPS = """\
 tasks:
@@ -78,6 +80,14 @@ tasks:
       group: younger
       body:
         pools: [Places]
+"""
+WORD_TASK = """\
+tasks:
+  word_problems:
+    problems:
+      group: younger
+      body:
+        pools: [Grade 9]
 """
 CAT = {"sentence": "The cat sat on the mat.", "parts": {"noun": ["cat", "mat"], "verb": ["sat"], "article": ["the[1]"]}}
 DOG = {"sentence": "A dog ran fast.", "parts": {"noun": ["dog"], "verb": ["ran"]}}
@@ -110,7 +120,9 @@ def house(tmp_path, monkeypatch):
     (config / "tasks.d" / "times-6.yaml").write_text(TIMES, encoding="utf-8")
     (config / "tasks.d" / "words.yaml").write_text(WORDS, encoding="utf-8")
     (config / "tasks.d" / "caps.yaml").write_text(CAPS, encoding="utf-8")
+    (config / "tasks.d" / "word.yaml").write_text(WORD_TASK, encoding="utf-8")
     (config / "mcp.yaml").write_text(MCP_FILE, encoding="utf-8")
+    word_pools.write_pool(config, word_pools.pool(word_pools.COINS, word_pools.SPHERE, name="Grade 9"), "grade-9.yaml")
     write_pool(pools_directory(config, CAPITALISATION_DIR), "places", "Places", ["Anna flew to Paris."])
     pools = pools_directory(config)
     write_pool(pools, "year-3-basic", "Year 3 Basic", [CAT])

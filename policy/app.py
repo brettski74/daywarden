@@ -48,13 +48,14 @@ from policy import control
 from policy import mcp_settings
 from policy.mcp_server import McpServer, install_mcp, parent_names
 from policy.mcp_tools import Sources
-from policy.pool_admin import CAPITALISATION, PoolAdmin
+from policy.pool_admin import CAPITALISATION, WORD_PROBLEMS, PoolAdmin
 from policy.task_create import TaskChanges
 from policy.policy_admin import PolicyChanges
 from policy.week import Weeks
 from policy.portal import PORTAL_DIR, PortalGate, client_names, install_portal
 from policy.returns import ReturnPages, way_back
 from policy.review import QUIZ_PAGE
+from policy import maths_page
 from policy.selection import published_port, task_media_path, task_page_path
 from policy.sounds import SOUND_DIR, SOUND_PATH, load_sounds, media_type
 from policy.recordings import Recordings
@@ -225,6 +226,8 @@ def create_app() -> FastAPI:
         # The task pages' icon. Like them, it needs no parent session.
         return FileResponse(FAVICON_FILE, media_type="image/png", headers={"cache-control": "max-age=86400"})
 
+    maths_page.register(app)
+
     @app.get("/quiz")
     def quiz_page() -> Response:
         # The revision page does not use the parent session.
@@ -327,6 +330,7 @@ def create_app() -> FastAPI:
             tasks=tasks,
             pools=PoolAdmin(tasks),
             capitalisation_pools=PoolAdmin(tasks, CAPITALISATION),
+            word_problem_pools=PoolAdmin(tasks, WORD_PROBLEMS),
             changes=TaskChanges(tasks, Weeks(tasks)),
             policy_changes=PolicyChanges(tasks),
             history=config_history,

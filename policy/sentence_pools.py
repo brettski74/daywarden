@@ -30,6 +30,10 @@ from policy.tasks import TaskKey
 
 POOLS_DIR = "parts_of_speech_pools"
 CAPITALISATION_DIR = "capitalisation_pools"
+WORD_PROBLEMS_DIR = "word_problem_pools"
+# What each pool folder calls its pools, and the key that lists a pool's items.
+_LABELS = {POOLS_DIR: "parts of speech", CAPITALISATION_DIR: "capitalisation", WORD_PROBLEMS_DIR: "word problem"}
+_ITEMS = {WORD_PROBLEMS_DIR: "problems"}
 DEFAULT_DIFFICULTY = 1.0
 MIN_DIFFICULTY = 0.5
 MAX_DIFFICULTY = 10.0
@@ -50,6 +54,11 @@ class Pool:
     name: str
     difficulty: float
     sentences: tuple[object, ...]  # raw sentence mappings; parts_of_speech parses them
+
+
+def items_key(folder: str) -> str:
+    """Return the key that lists a pool's items in ``folder``: ``sentences``, or ``problems`` for word problems."""
+    return _ITEMS.get(folder, "sentences")
 
 
 def config_root(root: Path | None = None) -> Path:
@@ -127,7 +136,7 @@ def index_names(root: Path | None = None, folder: str = POOLS_DIR) -> dict[str, 
     Two pools with the same name raise ``ValueError`` naming both places.
     """
     names: dict[str, Path] = {}
-    label = "capitalisation" if folder == CAPITALISATION_DIR else "parts of speech"
+    label = _LABELS.get(folder, "parts of speech")
     for path in list_pool_files(root, folder):
         name = peek_name(path)
         if name in names:
@@ -154,8 +163,8 @@ def peek_name(path: Path) -> str:
     return name.strip()
 
 
-def load_pool(path: Path) -> Pool:
-    """Load and check one pool file."""
+def load_pool(path: Path, items: str = "sentences") -> Pool:
+    """Load and check one pool file. ``items`` is the key that lists its sentences, or problems."""
     try:
         text = read_text(path)
     except (OSError, UnicodeDecodeError) as error:
@@ -165,9 +174,9 @@ def load_pool(path: Path) -> Pool:
     except yaml.YAMLError as error:
         raise ValueError(f"{path}: {error}") from error
     if not isinstance(data, Mapping):
-        raise ValueError(f"{path}: a pool file must be a mapping with name and sentences")
+        raise ValueError(f"{path}: a pool file must be a mapping with name and {items}")
     fields = Collector()
-    for key in sorted(set(data) - _POOL_KEYS):
+    for key in sorted(set(data) - (_POOL_KEYS - {"sentences"} | {items})):
         fields.add(f"{path}: {key}: unknown setting")
     name = data.get("name")
     if not isinstance(name, str) or not name.strip():
@@ -180,11 +189,11 @@ def load_pool(path: Path) -> Pool:
         difficulty = fields.take(parse_difficulty, data["level_of_difficulty"], f"{path}: level_of_difficulty")
         if difficulty is None:
             difficulty = DEFAULT_DIFFICULTY
-    listed = data.get("sentences")
-    if "sentences" not in data:
-        fields.add(f"{path}: sentences: required; list one or more sentences")
+    listed = data.get(items)
+    if items not in data:
+        fields.add(f"{path}: {items}: required; list one or more {items}")
     elif not isinstance(listed, list) or not listed:
-        fields.add(f"{path}: sentences: must be a list of one or more sentences")
+        fields.add(f"{path}: {items}: must be a list of one or more {items}")
     fields.finish()
     assert isinstance(listed, list) and listed
     return Pool(path.stem, path, name, difficulty, tuple(listed))
@@ -200,7 +209,7 @@ def load_named(names: Sequence[str], root: Path | None = None, folder: str = POO
         path = by_name.get(name)
         if path is None:
             continue
-        found[name] = load_pool(path)
+        found[name] = load_pool(path, items_key(folder))
     return found
 
 

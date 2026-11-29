@@ -29,6 +29,8 @@ from policy.arithmetic import ARITHMETIC, OPERATIONS
 from policy.arithmetic_facts import attempt_runs, facts, no_questions
 from policy.attempt_trends import listed, no_attempts, overview, period_json, period_of, read_view, trend
 from policy.capitalisation_attempt import capitalisation_runs
+from policy.maths_attempt import maths_runs
+from policy.maths_patterns import TYPE_WORDS, no_questions as no_maths_questions, patterns
 from policy.parts_of_speech import PARTS_OF_SPEECH
 from policy.parts_of_speech_report import Labels, PoolLookup, asks_of, confusions, no_sentences, offered_pools, parts_of_speech_runs
 from policy.parts_of_speech_report import read_choices as read_confusion_choices
@@ -244,6 +246,54 @@ def facts_report(
     return report
 
 
+def maths_patterns_report(
+    attempts: AttemptStore,
+    clients: Sequence[str],
+    task_type: str,
+    *,
+    now: datetime,
+    timezone: str | None = None,
+    pairs: Sequence[tuple[str, str]] = (),
+) -> dict:
+    """Return one maths type's patterns for one client group over the period, with the attempts page's choices.
+
+    ``message`` says why there is nothing to show: no group chosen, a group not in the household, a type that is not
+    a maths type, a Custom period that is not real days, or no questions of that type.
+    """
+    view, notes = read_view(pairs)
+    chosen = view.client
+    period, problems = period_of(view, now)
+    notes.extend(problems)
+    known = task_type in TYPE_WORDS
+    report: dict = {
+        "clients": list(clients),
+        "client": chosen,
+        "view": view.as_json(),
+        "notes": notes,
+        "times": timezone_note(timezone),
+        **period_json(period, now),
+        "type": {"name": task_type, "label": TYPE_WORDS.get(task_type, task_type)},
+        "types": [{"name": name, "label": label} for name, label in TYPE_WORDS.items()],
+        "message": None,
+        "patterns": None,
+    }
+    if not known:
+        report["message"] = f"{task_type} is not a maths task type."
+    elif not chosen:
+        report["message"] = "Choose a client group."
+    elif clients and chosen not in clients:
+        report["message"] = NOT_IN_HOUSEHOLD
+    elif period is None:
+        report["message"] = "Fix the period to show the patterns."
+    else:
+        found = patterns(attempts.attempts(chosen), task_type, view, period, household_day(now), lambda attempt: _local(attempt.started_at))
+        if found["rows"]:
+            report["patterns"] = found
+        else:
+            report["message"] = no_maths_questions(task_type, chosen)
+    return report
+
+
 def words_report(
     attempts: AttemptStore,
     clients: Sequence[str],
@@ -420,6 +470,7 @@ def attempt_report(
         "reopened": _reopened(found),
         "arithmetic": attempt_runs(found, _event_time),
         "capitalisation": capitalisation_runs(found, _event_time),
+        "maths": maths_runs(found, _event_time),
         "parts_of_speech": parts_of_speech_runs(found, _event_time, root),
         "spelling": spelling_runs(found, _event_time),
         "answers": _answers(found.detail),

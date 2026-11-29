@@ -23,6 +23,7 @@ import {
 import { AttemptTable } from "../components/AttemptTable";
 import { ViewFilters } from "../components/ViewFilters";
 import { factsAddress } from "../facts";
+import { MATHS_TYPES, mathsPatternsAddress } from "../mathsPatterns";
 import { taskWordsAddress } from "../spellingWords";
 import { taskConfusionsAddress } from "../confusions";
 import { Shape, TrendChart, type Marked, type TrendSeries } from "../components/charts/TrendChart";
@@ -158,6 +159,11 @@ export function TaskTrend() {
       {report.facts && (
         <p className="trend-facts">
           <Link to={factsAddress(report.facts, report.view)}>{report.facts.charAt(0).toUpperCase() + report.facts.slice(1)} facts</Link>
+        </p>
+      )}
+      {MATHS_TYPES.includes(task.type) && (
+        <p className="trend-facts">
+          <Link to={mathsPatternsAddress(task.type, report.view)}>Maths patterns</Link>
         </p>
       )}
       {task.type === "spelling" && (

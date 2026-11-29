@@ -15,6 +15,7 @@ import {
 import { Attempt, attemptLoader } from "./pages/Attempt";
 import { Attempts, attemptsAction, attemptsLoader } from "./pages/Attempts";
 import { Facts, factsLoader, factsShouldRevalidate } from "./pages/Facts";
+import { MathsPatterns, mathsPatternsLoader, mathsPatternsShouldRevalidate } from "./pages/MathsPatterns";
 import { Forgot, forgotLoader } from "./pages/Forgot";
 import { Login, loginLoader } from "./pages/Login";
 import { Mcp, mcpAction, mcpLoader, mcpShouldRevalidate } from "./pages/Mcp";
@@ -75,6 +76,7 @@ export const routes: RouteObject[] = [
           { path: "attempts", element: <Attempts />, loader: attemptsLoader, action: attemptsAction },
           { path: "attempts/tasks/:type/:name", element: <TaskTrend />, loader: trendLoader, shouldRevalidate: trendShouldRevalidate },
           { path: "attempts/facts/:operation", element: <Facts />, loader: factsLoader, shouldRevalidate: factsShouldRevalidate },
+          { path: "attempts/maths/:type", element: <MathsPatterns />, loader: mathsPatternsLoader, shouldRevalidate: mathsPatternsShouldRevalidate },
           { path: "attempts/words", element: <Words />, loader: wordsLoader, shouldRevalidate: wordsShouldRevalidate },
           { path: "attempts/parts-of-speech", element: <Confusions />, loader: confusionsLoader, shouldRevalidate: confusionsShouldRevalidate },
           { path: "attempts/:id", element: <Attempt />, loader: attemptLoader },
@@ -106,6 +108,14 @@ export const routes: RouteObject[] = [
             { path: "assets/capitalisation-pools", element: <Pools />, loader: poolsLoader },
             {
               path: "assets/capitalisation-pools/:id",
+              element: <Pool />,
+              loader: poolLoader,
+              action: poolAction,
+              shouldRevalidate: poolShouldRevalidate,
+            },
+            { path: "assets/word-problem-pools", element: <Pools />, loader: poolsLoader },
+            {
+              path: "assets/word-problem-pools/:id",
               element: <Pool />,
               loader: poolLoader,
               action: poolAction,

@@ -2730,6 +2730,15 @@ p.task-gone {
   font-weight: 600;
 }
 
+.run-outcome[data-outcome="form"] {
+  font-weight: 600;
+}
+
+.run-outcome[data-outcome="correct"][data-verdict="right"] {
+  color: var(--mark-right);
+  font-weight: 600;
+}
+
 /* A section that starts closed and opens from its heading. */
 .fold {
   margin-top: 1rem;
@@ -3614,4 +3623,224 @@ p.task-gone {
 
 .diff-text {
   width: 100%;
+}
+
+/* The maths task pages (S050.6): each pattern or rule with its example question and weight. */
+.maths-rows {
+  width: auto;
+}
+
+.maths-rows td {
+  vertical-align: middle;
+}
+
+.maths-use {
+  white-space: nowrap;
+}
+
+.maths-weight {
+  width: 4rem;
+}
+
+.maths-choice label {
+  display: block;
+  margin: 0.3rem 0;
+}
+
+.maths {
+  overflow-wrap: anywhere;
+}
+
+.maths-block {
+  font-size: 1.3rem;
+}
+
+/* A maths attempt's questions, each with its tries and a worked solution that opens beneath. */
+.maths-questions {
+  margin: 0.5rem 0 1rem;
+  padding-left: 1.5rem;
+}
+
+.maths-question {
+  margin: 0 0 1.4rem;
+}
+
+.maths-question-head,
+.maths-try-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  margin: 0.2rem 0;
+}
+
+.maths-try-head {
+  font-weight: 600;
+}
+
+.maths-tries {
+  margin: 0.3rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.maths-try {
+  margin: 0.5rem 0;
+  padding-left: 0.8rem;
+  border-left: 0.2rem solid var(--border);
+}
+
+.maths-variables,
+.maths-equations {
+  margin: 0.2rem 0;
+  padding-left: 1.2rem;
+}
+
+.maths-answer {
+  margin-right: 1.2rem;
+  white-space: nowrap;
+}
+
+.maths-hint {
+  margin: 0.2rem 0;
+  font-style: italic;
+}
+
+.maths-steps {
+  padding-left: 1.4rem;
+
+/* The word problem pool editor: one expandable section for each problem, with rows of boxes and rendered maths inside. */
+
+.wp-problem {
+  margin: 0.6rem 0;
+  padding: 0.4rem 0.6rem;
+  border: 0.08rem solid var(--border);
+  border-radius: 0.4rem;
+}
+
+.wp-problem[data-changed] {
+  background: var(--changed-bg);
+}
+
+.wp-problem[data-over] {
+  outline: 0.15rem solid var(--focus-ring);
+}
+
+.wp-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.wp-fold {
+  flex: 1;
+  min-width: 0;
+}
+
+.wp-buttons {
+  display: flex;
+  gap: 0.2rem;
+}
+
+.wp-head-problem {
+  margin: 0.2rem 0 0;
+}
+
+.wp-section {
+  margin: 0.8rem 0;
+  border: 0.08rem solid var(--border);
+  border-radius: 0.3rem;
+}
+
+.wp-field {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0.6rem 0;
+}
+
+.wp-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+}
+
+.wp-level input {
+  max-width: 8rem;
+}
+
+.wp-row {
+  margin: 0.4rem 0;
+}
+
+.wp-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.wp-wrap {
+  flex-wrap: wrap;
+}
+
+.wp-line math-field {
+  flex: 1;
+  min-width: 12rem;
+}
+
+.wp-letter {
+  width: 4rem;
+}
+
+.wp-number,
+.wp-places {
+  width: 7rem;
+}
+
+.wp-unit {
+  width: 8rem;
+}
+
+.wp-name,
+.wp-note {
+  flex: 1;
+  min-width: 10rem;
+}
+
+.wp-asked {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+/* A maths box: the bundled MathLive field, in the portal's input colours. Its keyboard and menu buttons stay hidden. */
+.maths-box,
+math-field {
+  display: block;
+  font-size: 1.15rem;
+  padding: 0.2rem 0.5rem;
+  border: 0.08rem solid var(--input-border);
+  border-radius: 0.3rem;
+  background: var(--input-bg);
+  color: var(--input-text);
+  min-width: 0;
+}
+
+math-field:focus-within {
+  outline: 0.15rem solid var(--focus-ring);
+}
+
+math-field[aria-invalid="true"] {
+  border-color: var(--failure-text);
+}
+
+math-field[data-changed] {
+  background: var(--changed-bg);
+}
+
+math-field::part(virtual-keyboard-toggle),
+math-field::part(menu-toggle) {
+  display: none;
+}
+
+.wp-head .rule-handle {
+  align-self: flex-start;
 }

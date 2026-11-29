@@ -1,0 +1,144 @@
+# A starter pool of Grade 9 word problems. Each problem's equations must have exactly one solution that matches
+# its variables, and every quantity and step must work out under it. bin/daywarden check shows what does not.
+# The checks are algebraic. They cannot check that a problem reads well, so read each one before the child does.
+name: Grade 9 word problems sample
+level_of_difficulty: 3
+problems:
+  - text: >-
+      Eason has 16 coins made up of quarters and dimes. Zoe has twice as many dimes and 1/3 as many quarters.
+      If they both have the same amount of money, how many coins does Zoe have?
+    variables:
+      d: 10
+    equations:
+      - 10d + 25(16 - d) = 20d + 25\cdot\frac{16 - d}{3}
+    quantities:
+      - name: Eason's dimes
+        value: d
+      - name: Eason's quarters
+        value: 16 - d
+      - name: Zoe's dimes
+        value: 2d
+      - name: Zoe's quarters
+        value: \frac{16 - d}{3}
+      - name: Zoe's coins
+        value: 2d + \frac{16 - d}{3}
+        unit: coins
+        asked: true
+      - name: Eason's money
+        value: 10d + 25(16 - d)
+        unit: cents
+    steps:
+      - note: Let d be Eason's dimes. His quarters are 16 - d.
+        maths: 16 - d = 6
+      - note: Same money
+        maths: 10d + 25(16 - d) = 20d + 25\cdot\frac{16 - d}{3}
+      - note: Multiply by 3 and collect terms
+        maths: 800 = 80d
+      - note: Zoe's coins
+        maths: 2(10) + \frac{16 - 10}{3} = 22
+  - text: The sum of three consecutive even integers is 138. Determine the integers.
+    level_of_difficulty: 2
+    variables:
+      n: 44
+    equations:
+      - n + (n + 2) + (n + 4) = 138
+    quantities:
+      - name: The first integer
+        value: n
+        asked: true
+      - name: The second integer
+        value: n + 2
+        asked: true
+      - name: The third integer
+        value: n + 4
+        asked: true
+    steps:
+      - note: Let n be the first even integer. The next two are n + 2 and n + 4.
+      - note: Their sum is 138
+        maths: n + (n + 2) + (n + 4) = 138
+      - note: Collect terms and subtract 6
+        maths: 3n + 6 = 138
+      - note: Divide by 3
+        maths: 3n = 132 = 3(44)
+      - note: The integers are 44, 46, and 48
+  - text: >-
+      Savannah is currently 4 times as old as Harris. In six years, the sum of twice their ages will be 174.
+      Determine Savannah's current age.
+    variables:
+      s: 60
+      h: 15
+    equations:
+      - s = 4h
+      - 2(s + 6) + 2(h + 6) = 174
+    quantities:
+      - name: Savannah's current age
+        value: s
+        unit: years
+        asked: true
+      - name: Harris's current age
+        value: h
+        unit: years
+      - name: Savannah's age in six years
+        value: s + 6
+        unit: years
+      - name: Harris's age in six years
+        value: h + 6
+        unit: years
+    steps:
+      - note: Let h be Harris's age now. Savannah is 4h.
+        maths: s = 4h
+      - note: In six years the sum of twice their ages is 174
+        maths: 2(s + 6) + 2(h + 6) = 174
+      - note: Replace s with 4h and collect terms
+        maths: 10h + 24 = 174
+      - note: Harris is 15, so Savannah is
+        maths: s = 4(15) = 60
+  - text: >-
+      A sphere has a radius of 10 cm and a cone has a radius of 14 cm. Their volumes are equal.
+      Isolate for the cone's height, then find it in cm to 2 decimal places.
+    level_of_difficulty: 2
+    equation: \frac{4}{3}\pi r_s^3 = \frac{1}{3}\pi r_c^2 h
+    formulas:
+      - V_s = \frac{4}{3}\pi r_s^3
+      - V_c = \frac{1}{3}\pi r_c^2 h
+    known:
+      r_s: 10
+      r_c: 14
+    isolate: h
+    isolated: h = \frac{4r_s^3}{r_c^2}
+    answer:
+      value: h
+      places: 2
+      unit: cm
+    steps:
+      - note: Set the volumes equal
+        maths: \frac{4}{3}\pi r_s^3 = \frac{1}{3}\pi r_c^2 h
+      - note: Multiply by 3, divide by pi r_c squared
+        maths: h = \frac{4r_s^3}{r_c^2}
+      - note: Substitute
+        maths: h = \frac{4(1000)}{196} = \frac{1000}{49}
+      - note: "Round to 2 decimal places: h is about 20.41 cm"
+  - text: >-
+      A 2 kg cart moves with 49 J of kinetic energy. Isolate its speed in the formula for kinetic energy,
+      then find the speed in m/s to 1 decimal place.
+    level_of_difficulty: 2
+    equation: E = \frac{1}{2} m v^2
+    formulas:
+      - E = \frac{1}{2} m v^2
+    known:
+      E: 49
+      m: 2
+    isolate: v
+    isolated: v = \sqrt{\frac{2E}{m}}
+    answer:
+      value: v
+      places: 1
+      unit: m/s
+    steps:
+      - note: Start with the formula
+        maths: E = \frac{1}{2} m v^2
+      - note: Multiply by 2, divide by m, then take the square root
+        maths: v = \sqrt{\frac{2E}{m}}
+      - note: Substitute
+        maths: v = \sqrt{\frac{2(49)}{2}} = \sqrt{49} = 7
+      - note: "To 1 decimal place the speed is 7.0 m/s"

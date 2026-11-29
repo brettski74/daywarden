@@ -162,6 +162,15 @@ def test_built_files_are_served_and_hashed_assets_may_be_cached(portal):
     assert (status, body) == (200, INDEX)
 
 
+def test_the_maths_library_is_served_from_the_parent_port_and_nothing_else_under_it(portal):
+    status, body, headers = call(portal, "GET", "/parent/maths/mathlive.min.js")
+    assert status == 200 and "MathLive" in body and headers["content-type"][0].startswith("text/javascript")
+    assert call(portal, "GET", "/parent/maths/mathlive-static.css")[0] == 200
+    assert call(portal, "GET", "/parent/maths/fonts/KaTeX_Main-Regular.woff2")[0] == 200
+    for path in ("/parent/maths/nothing.js", "/parent/maths/../maths.py", "/parent/maths/fonts"):
+        assert call(portal, "GET", path)[0] == 404, path
+
+
 def test_an_unknown_data_address_is_json_not_the_portal_page(portal):
     cookie = session_cookie(_sign_in(portal)[2])
     for method in ("GET", "POST"):

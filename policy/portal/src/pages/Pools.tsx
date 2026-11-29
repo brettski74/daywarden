@@ -68,7 +68,7 @@ export function Pools() {
               <th scope="col" title="level_of_difficulty">
                 Level of Difficulty
               </th>
-              <th scope="col">Sentences</th>
+              <th scope="col">{kind.item === "problem" ? "Problems" : "Sentences"}</th>
             </tr>
           </thead>
           <tbody>

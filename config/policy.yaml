@@ -29,13 +29,43 @@ bucket_length: 3m
 client_groups:
   younger:
     # PLACEHOLDER: replace with this computer's reserved IP or DNS name.
-    addresses: ["192.168.12.28", "192.168.12.29", "10.0.1.231", "172.19.0.1"]
+    addresses: ["192.168.12.28", "192.168.12.29", "10.0.1.231"]
+#    addresses: ["192.168.12.28", "192.168.12.29", "10.0.1.231", "172.19.0.1"]
 
 # The older child is not enrolled. To enrol them, add a client group, set
 # their reserved address, and add their computer to the proxy alias on the
 # firewall.
-# older:
-#   addresses: ["older-child.lan"]
+#   older:
+#     addresses: ["older-child.lan"]
+#
+# The older child's Grade 9 maths tasks, one of each type, are below. To enrol the older child with them:
+#   1. Remove the leading "# " from the two older lines above, and set their reserved address.
+#   2. Put the tasks below, with their leading "# " removed, in a new file config/tasks.d/maths.yaml.
+#   3. Run bin/daywarden check, then bin/daywarden reload.
+# The word problems task uses the sample pool in config/word_problem_pools. Write more problems on the Word Problem
+# Pools page in the parent portal, or ask an agent to draft them with the MCP tools.
+#
+# tasks:
+#   equations:
+#     Equations:
+#       group: older
+#       body:
+#         solutions: [integer, fraction]
+#   exponents:
+#     Exponents:
+#       group: older
+#       body:
+#         max_rules: 2
+#   inequalities:
+#     Inequalities:
+#       group: older
+#       body:
+#         answer_form: both
+#   word_problems:
+#     Word problems:
+#       group: older
+#       body:
+#         pools: ["Grade 9 word problems sample"]
 
 # Site groups are tried lowest priority number first. The first matching
 # pattern wins. A pattern containing "://" is matched against the whole URL,
