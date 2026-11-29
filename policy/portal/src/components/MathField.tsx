@@ -1,7 +1,12 @@
 import { createElement, useEffect, useRef, useState } from "react";
 import { isDefined, loadMathLive } from "../mathLive";
 
-type Field = HTMLElement & { value: string; mathVirtualKeyboardPolicy?: string; menuItems?: unknown[] };
+type Field = HTMLElement & {
+  value: string;
+  mathVirtualKeyboardPolicy?: string;
+  menuItems?: unknown[];
+  smartSuperscript?: boolean;
+};
 
 type Props = {
   /** The maths as LaTeX. */
@@ -42,6 +47,8 @@ export function MathField({ value, onChange, label, invalid, changed, focusKey }
     if (!box || !ready) return;
     box.mathVirtualKeyboardPolicy = "manual";
     box.menuItems = [];
+    // A many-digit exponent stays in the exponent until an arrow key or the mouse moves out.
+    box.smartSuperscript = false;
     if (box.value !== value) box.value = value;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);

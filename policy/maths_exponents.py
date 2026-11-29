@@ -399,8 +399,12 @@ def operations(rules: list[str]) -> list[str]:
     return ops
 
 
-def build(rng: random.Random, letters: bool, rules: list[str]) -> dict:
-    """Return one question that uses exactly ``rules`` (and the power of a power inside a power of a product or quotient)."""
+def build(rng: random.Random, letters: bool, rules: list[str], inner_powers: bool = True) -> dict:
+    """Return one question that uses exactly ``rules`` (and the power of a power inside a power of a product or quotient).
+
+    Without ``inner_powers`` a power of a product or quotient raises bases that have no exponent yet, as in (x/3)^3,
+    so it needs no power of a power.
+    """
     pool = pick_pool(rng, letters)
     ops = operations(rules)
     rng.shuffle(ops)
@@ -417,6 +421,8 @@ def build(rng: random.Random, letters: bool, rules: list[str]) -> dict:
         low, high = (1, 6) if count > 1 else (2, 9)
     if "power_of_power" in rules and "power_of_product" not in rules:
         count, low, high = 1, 2, 3 if nested else 5
+    if wraps and not inner_powers and "power_of_power" not in rules:
+        low = high = 1
     largest_power = 3 if nested else 4
     if rules == ["zero"] and rng.random() < 0.4:
         leaf = new_leaf(rng, letters, pool, rng.choice((1, 2)), 1, 5)
@@ -471,9 +477,13 @@ def denominator(rng: random.Random, letters: bool, pool: list, have: Mono) -> tu
     return ("leaf", mono(coef, exps))
 
 
-def draw_question(rng: random.Random, letters: bool, rules: list[str]) -> dict:
-    """Return a question that uses the laws in ``rules``, or raise ``Reject``."""
-    tree = build(rng, letters, rules)
+def draw_question(rng: random.Random, letters: bool, rules: list[str], most: int = MOST_MAX_RULES) -> dict:
+    """Return a question that uses the laws in ``rules`` and no more than ``most`` laws in all, or raise ``Reject``.
+
+    The power of a power that a power of a product or quotient brings in counts toward ``most``, so a learner is never
+    asked to combine more laws than the task allows.
+    """
+    tree = build(rng, letters, rules, inner_powers=len(rules) < most)
     if any(power > LARGEST_EXPONENT for power in exponents_of(tree)):
         raise Reject("exponent too large")
     steps: list = []
@@ -481,6 +491,8 @@ def draw_question(rng: random.Random, letters: bool, rules: list[str]) -> dict:
     result = evaluate(tree, steps, laws)
     if not set(rules) <= laws or not laws <= {*rules, "power_of_power"}:
         raise Reject("not the laws asked for")
+    if len(laws) > most:
+        raise Reject("more laws than max_rules")
     if (result.den is not None) != ("power_of_quotient" in laws):
         raise Reject("a fraction without the law for it")
     for part in (result.num, result.den):
@@ -499,7 +511,7 @@ def draw_question(rng: random.Random, letters: bool, rules: list[str]) -> dict:
         "form": "exponent",
         "answers": [val_tex(result)],
         "steps": steps,
-        "level": LEVELS[len(rules)],
+        "level": LEVELS[len(laws)],
         "pattern": "+".join(rules),
     }
 
@@ -578,7 +590,7 @@ def generate(fields: Mapping, rng: random.Random) -> dict:
     for _ in range(DRAWS):
         rules = choose_rules(fields, rng)
         try:
-            return draw_question(rng, rng.choice(kinds) == "letters", rules)
+            return draw_question(rng, rng.choice(kinds) == "letters", rules, fields["max_rules"])
         except Reject:
             continue
     raise RuntimeError(f"the exponents task found no tidy question in {DRAWS} draws")

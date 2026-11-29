@@ -20,7 +20,20 @@ from policy.maths_quiz import parse_settings, snapshot  # noqa: E402
 
 KIND = maths_exponents.KIND
 RULES = maths_exponents.RULES
-SUBSETS = [list(combo) for size in (1, 2, 3) for combo in itertools.combinations(RULES, size)]
+# These always need a power of a power on top of their three laws, which would make four, so a task never asks them.
+LAW_NOTES = {"Product of powers", "Quotient of powers", "Power of a power", "Power of a product", "Power of a quotient", "Zero exponent"}
+TOO_MANY_LAWS = [
+    ["product", "power_of_product", "power_of_quotient"],
+    ["product", "power_of_quotient", "zero"],
+    ["quotient", "power_of_quotient", "zero"],
+    ["power_of_product", "power_of_quotient", "zero"],
+]
+SUBSETS = [
+    list(combo)
+    for size in (1, 2, 3)
+    for combo in itertools.combinations(RULES, size)
+    if list(combo) not in TOO_MANY_LAWS
+]
 DRAWS = 6
 
 
@@ -57,7 +70,8 @@ def test_every_combination_of_laws_makes_questions_whose_answer_and_steps_are_tr
             links = [_value(piece) for piece in line["latex"].split("=")]
             assert all(_same(links[0], other) for other in links[1:]), (made["latex"], line)
         assert made["form"] == "exponent" and made["prompt"] == "Simplify. Write your answer in exponent form."
-        assert made["level"] == {1: 0.5, 2: 1.0, 3: 1.5}[len(rules)] and made["pattern"] == "+".join(rules)
+        laws = {line["note"] for line in made["steps"]} & LAW_NOTES
+        assert made["level"] == {1: 0.5, 2: 1.0, 3: 1.5}[len(laws)] and made["pattern"] == "+".join(rules)
         # The child is marked right for the answer given as it is shown.
         assert maths_marking.mark_answers("exponent", made["answers"], made["answers"], None).kind == maths_marking.RIGHT
 
@@ -118,6 +132,33 @@ def test_questions_use_between_one_and_max_rules_laws_and_the_first_is_drawn_by_
     assert {len(maths_exponents.choose_rules(one, random.Random(seed))) for seed in range(50)} == {1}
     only = KIND.parse_fields({"rules": ["zero"], "max_rules": 3})
     assert maths_exponents.choose_rules(only, random.Random(1)) == ["zero"]
+
+
+@pytest.mark.parametrize("rules", TOO_MANY_LAWS, ids="+".join)
+def test_three_rules_that_would_need_a_fourth_law_are_never_asked(rules):
+    rng = random.Random(1)
+    for _ in range(500):
+        with pytest.raises(maths_exponents.Reject):
+            maths_exponents.draw_question(rng, rng.random() < 0.5, rules, 3)
+
+
+@pytest.mark.parametrize("most", [1, 2, 3])
+def test_no_question_needs_more_laws_than_max_rules_counting_a_power_of_a_power_inside(most):
+    fields = KIND.parse_fields({"max_rules": most})
+    rng = random.Random(most)
+    for _ in range(300):
+        made = maths_exponents.generate(fields, rng)
+        laws = {step["note"] for step in made["steps"]} & LAW_NOTES
+        assert len(laws) <= most, (made["latex"], laws)
+        assert made["level"] == maths_exponents.LEVELS[len(laws)]
+
+
+@pytest.mark.parametrize("rule", RULES)
+def test_one_rule_at_a_time_still_makes_questions_for_every_rule(rule):
+    fields = KIND.parse_fields({"rules": [rule], "max_rules": 1})
+    made = maths_exponents.generate(fields, random.Random(7))
+    assert made["pattern"] == rule
+    assert len({step["note"] for step in made["steps"]} & LAW_NOTES) == 1, made["latex"]
 
 
 def test_bases_limit_a_question_to_numbers_or_letters():

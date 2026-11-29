@@ -404,7 +404,7 @@ _SCRIPT = r"""
       button.type = "button";
       button.className = "extra";
       button.textContent = tool.label;
-      button.title = tool.title;
+      button.title = tool.keys ? `${tool.title} (type ${tool.keys})` : tool.title;
       button.setAttribute("aria-label", tool.title);
       button.dataset.text = tool.text;
       button.dataset.typed = tool.typed ? "1" : "";

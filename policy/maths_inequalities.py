@@ -71,13 +71,13 @@ HINT_INCLUDED = "Check whether the end point is included."
 # Extra toolbar buttons for the question screen. ``typed`` buttons are pressed like keys, so a
 # bracket pairs up with the one before it the way typing does.
 TOOLS = (
-    {"label": "≤", "text": "\\le", "typed": False, "title": "less than or equal to"},
-    {"label": "≥", "text": "\\ge", "typed": False, "title": "greater than or equal to"},
-    {"label": "∞", "text": "\\infty", "typed": False, "title": "infinity"},
-    {"label": "(", "text": "(", "typed": True, "title": "round bracket, open"},
-    {"label": ")", "text": ")", "typed": True, "title": "round bracket, close"},
-    {"label": "[", "text": "[", "typed": True, "title": "square bracket, open"},
-    {"label": "]", "text": "]", "typed": True, "title": "square bracket, close"},
+    {"label": "≤", "text": "\\le", "typed": False, "title": "less than or equal to", "keys": "<="},
+    {"label": "≥", "text": "\\ge", "typed": False, "title": "greater than or equal to", "keys": ">="},
+    {"label": "∞", "text": "\\infty", "typed": False, "title": "infinity", "keys": "infty"},
+    {"label": "(", "text": "(", "typed": True, "title": "round bracket, open", "keys": "("},
+    {"label": ")", "text": ")", "typed": True, "title": "round bracket, close", "keys": ")"},
+    {"label": "[", "text": "[", "typed": True, "title": "square bracket, open", "keys": "["},
+    {"label": "]", "text": "]", "typed": True, "title": "square bracket, close", "keys": "]"},
 )
 
 OPS = {"<": "<", "<=": "\\le ", ">": ">", ">=": "\\ge "}

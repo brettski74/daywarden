@@ -62,13 +62,19 @@ pre { background: var(--given-bg); border: 1px solid var(--given-border); border
 #verdict[data-kind=error] { color: var(--wrong); }
 """
 
+# Each button's template, picture, name, and the keys that type the same template in the field.
 _BUTTONS = (
-    ("fraction", "\\frac{a}{b}", "Fraction"),
-    ("sqrt", "√", "Square root"),
-    ("cbrt", "∛", "Cube root"),
-    ("power", "xⁿ", "Power"),
-    ("pm", "±", "Plus or minus"),
+    ("fraction", "\\frac{a}{b}", "Fraction", "/"),
+    ("sqrt", "√", "Square root", "sqrt"),
+    ("cbrt", "∛", "Cube root", "cbrt"),
+    ("power", "xⁿ", "Power", "^"),
+    ("pm", "±", "Plus or minus", "+-"),
 )
+
+
+def tooltip(title: str, keys: str) -> str:
+    """Return a button's tooltip: its name and the keys that do the same, as in "Power (type ^)"."""
+    return f"{title} (type {keys})" if keys else title
 
 _SCRIPT = """\
 (function () {
@@ -122,8 +128,9 @@ def toolbar_buttons() -> str:
     has the cursor. The fraction button's picture is drawn by the page with ``mathsField.render``.
     """
     return "".join(
-        f'<button type="button" data-insert="{name}" title="{title}" aria-label="{title}"><span>{label}</span></button>'
-        for name, label, title in _BUTTONS
+        f'<button type="button" data-insert="{name}" title="{html.escape(tooltip(title, keys))}" aria-label="{title}">'
+        f"<span>{label}</span></button>"
+        for name, label, title, keys in _BUTTONS
     )
 
 

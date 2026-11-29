@@ -30,6 +30,9 @@
     field.mathVirtualKeyboardPolicy = "manual";
     field.menuItems = [];
     field.smartFence = true;
+    // An exponent of more than one digit, such as x^12, stays in the exponent until an arrow key or the mouse
+    // moves the cursor out. MathLive would otherwise leave the exponent after its first digit.
+    field.smartSuperscript = false;
     field.setAttribute("aria-label", "Your answer");
     if (toolbar) {
       toolbar.addEventListener("mousedown", (event) => {

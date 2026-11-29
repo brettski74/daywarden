@@ -78,6 +78,18 @@ def test_typing_shortcuts_make_fractions_roots_powers_and_relations(browser_page
     assert typed("x^2") == "x^2"
     assert typed("x>=3") == "x\\ge3"
     assert typed("x<=3") == "x\\le3"
+    assert typed("cbrt").startswith("\\sqrt[3]")
+    assert typed("x+-2") == "x\\pm2"
+
+
+def test_an_exponent_of_several_digits_stays_in_the_exponent_until_the_cursor_leaves(browser_page):
+    page, _ = browser_page("/maths/sandbox")
+    page.click("#answer")
+    page.keyboard.type("x^12")
+    assert answer(page) == "x^{12}"
+    page.keyboard.press("ArrowRight")
+    page.keyboard.type("y")
+    assert answer(page) == "x^{12}y"
 
 
 def test_the_on_screen_keyboard_never_appears(browser_page):
