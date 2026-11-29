@@ -853,6 +853,7 @@ _QUIZ_FIELDS: dict[str, Callable[[Mapping], object]] = {
     capitalisation.CAPITALISATION: capitalisation.parse_settings,
     parts_of_speech.PARTS_OF_SPEECH: parts_of_speech.parse_settings,
     spelling.SPELLING: spelling.parse_settings,
+    **maths_kinds.field_bodies(),
 }
 
 
@@ -1268,6 +1269,10 @@ def _finish(
             build.fail(str(error))
         try:
             sentence_pools.index_names(folder=sentence_pools.CAPITALISATION_DIR)
+        except ValueError as error:
+            build.fail(str(error))
+        try:
+            sentence_pools.index_names(folder=sentence_pools.WORD_PROBLEMS_DIR)
         except ValueError as error:
             build.fail(str(error))
     _check_references(build)

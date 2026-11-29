@@ -72,6 +72,15 @@ class Kind:
     parse_fields: Callable[[Mapping], dict]
     generate: Callable[[Mapping, random.Random], dict]
     mark: Callable[[Mapping, list[str]], maths_marking.Marked] | None = None
+    # A type that draws its questions from pools of its own (word problems) differs in four ways.
+    # ``settings`` reads a whole body, pools included, or a run's stored settings, and returns
+    # ``Settings``. ``fields`` checks the body's fields with no pool files read. ``session`` is the
+    # ``Session`` subclass that issues and marks its questions. ``page`` names the module whose
+    # ``document(label, session, config, note, line)`` is the question page.
+    settings: Callable[[Mapping], "Settings"] | None = None
+    fields: Callable[[Mapping], object] | None = None
+    session: type | None = None
+    page: str | None = None
 
 
 @dataclass(frozen=True)
@@ -89,6 +98,8 @@ def parse_settings(kind: Kind, body: object) -> Settings:
     """Check a task body for ``kind`` and return its settings. Raises ``ValueError`` naming the task field."""
     if not isinstance(body, Mapping):
         raise ValueError("body must be a mapping")
+    if kind.settings is not None:
+        return kind.settings(body)
     unknown = sorted(set(body) - COUNT_KEYS - kind.keys)
     if unknown:
         raise ValueError(f"{unknown[0]}: unknown setting")
@@ -207,6 +218,25 @@ class Session(parts_of_speech.Session):
             raise ValueError("an answer is too long")
         return fields
 
+    def typed(self, fields):
+        """Return what a try holds of what he typed, which is empty when he typed nothing."""
+        return [item for item in fields if item]
+
+    def question_view(self, question: Mapping) -> dict:
+        """Return what the page is sent of an open question: never its answers or steps."""
+        return {
+            "latex": question["latex"],
+            "prompt": question["prompt"],
+            "letter": question["letter"],
+            "single": bool(question.get("single")),
+            "fields": question.get("fields"),
+            "tools": question.get("tools"),
+        }
+
+    def solution(self, question: Mapping) -> dict:
+        """Return what the page shows once a question has ended."""
+        return solution(question)
+
     def mark(self, question: Mapping, fields: list[str]) -> maths_marking.Marked:
         """Mark the contents of the answer fields. Raises ``ValueError`` when one cannot be read, which refuses the try."""
         try:
@@ -229,7 +259,7 @@ class Session(parts_of_speech.Session):
         if pending is None or number != len(self.questions) - 1:
             raise StaleQuestion("that question is no longer waiting for an answer")
         fields = self.read_fields(answers)
-        typed = [item for item in fields if item]
+        typed = self.typed(fields)
         late = self.late(pending, now)
         tries = pending["tries"]
         forced = late or expired

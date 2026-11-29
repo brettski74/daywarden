@@ -15,6 +15,7 @@ or steps until the question has ended. Then it sends them with the ``solution`` 
 
 from __future__ import annotations
 
+import importlib
 import json
 import random
 from collections.abc import Mapping
@@ -22,7 +23,7 @@ from datetime import datetime
 
 from policy import maths_kinds, maths_page
 from policy.hierarchy import Policy
-from policy.maths_quiz import Session, solution
+from policy.maths_quiz import Session
 from policy.parts_of_speech import WRONG, format_points
 from policy.parts_of_speech_page import (
     NEXT_GUARD_MS,
@@ -54,7 +55,8 @@ REMINDER = "Work it out on paper, then enter only your answer."
 
 
 def _session(task: Task, detail: Mapping, rng: random.Random | None = None) -> Session:
-    return Session(maths_kinds.KINDS[task.type], detail, task.document(), rng or _RNG)
+    kind = maths_kinds.KINDS[task.type]
+    return (kind.session or Session)(kind, detail, task.document(), rng or _RNG)
 
 
 def show(
@@ -86,7 +88,9 @@ def show(
         "nextGuardMs": NEXT_GUARD_MS,
         "ended": ended,
     }
-    return _response(200, _document(maths_kinds.KINDS[task.type].label, session, config, note, line))
+    kind = maths_kinds.KINDS[task.type]
+    build = importlib.import_module(kind.page).document if kind.page else _document
+    return _response(200, build(kind.label, session, config, note, line))
 
 
 def settle(task: Task, detail: Mapping, now: datetime) -> tuple[dict, str]:
@@ -131,12 +135,7 @@ def respond_api(
             200,
             {
                 "id": len(session.questions) - 1,
-                "latex": question["latex"],
-                "prompt": question["prompt"],
-                "letter": question["letter"],
-                "single": bool(question.get("single")),
-                "fields": question.get("fields"),
-                "tools": question.get("tools"),
+                **session.question_view(question),
                 "try": len(tries) + 1,
                 "allowed_ms": question["allowed_ms"],
                 "left_ms": session.left_ms(question, now),
@@ -178,7 +177,7 @@ def respond_api(
             "try": judged.attempt,
             "hint": judged.hint if judged.outcome == WRONG else "",
             "form": judged.form if judged.outcome == WRONG else False,
-            "solution": solution(judged.question) if over else None,
+            "solution": session.solution(judged.question) if over else None,
             "scored": judged.question["points"],
             **progress(session),
             "finished": judged.verdict is not None,
