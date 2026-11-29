@@ -134,6 +134,7 @@ def respond_api(
                 "latex": question["latex"],
                 "prompt": question["prompt"],
                 "letter": question["letter"],
+                "single": bool(question.get("single")),
                 "try": len(tries) + 1,
                 "allowed_ms": question["allowed_ms"],
                 "left_ms": session.left_ms(question, now),
@@ -335,7 +336,7 @@ _SCRIPT = r"""
     row.className = "answer-row";
     const label = document.createElement("span");
     label.className = "label";
-    mathsField.render(label, current.letter + "=");
+    if (current.letter) mathsField.render(label, current.letter + "=");
     const field = document.createElement("math-field");
     field.addEventListener("focusin", () => { active = field; });
     field.addEventListener("keydown", (event) => {
@@ -382,6 +383,7 @@ _SCRIPT = r"""
     answersBox.textContent = "";
     fields = [];
     active = null;
+    addButton.hidden = !!question.single;
     const given = question.answers && question.answers.length ? question.answers : [""];
     given.forEach((value) => addField(value));
     solutionBox.hidden = true;

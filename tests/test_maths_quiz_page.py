@@ -34,13 +34,14 @@ ONE = {"patterns": ["one_step_add"], "solutions": ["integer"], "timeout": "5m", 
 class Site:
     """The task page and the maths assets, served from this process for a headless browser."""
 
-    def __init__(self, directory: Path, body: dict):
+    def __init__(self, directory: Path, body: dict, task_type: str = "equations", name: str = "Linear equations"):
+        self.key = TaskKey(task_type, name)
         pytest.importorskip("uvicorn")
         from fastapi import FastAPI, Request
         from fastapi.responses import Response
         import uvicorn
 
-        tasks = f"  equations:\n    Linear equations:\n      group: younger\n      body: {json.dumps(body)}\n"
+        tasks = f"  {task_type}:\n    {name}:\n      group: younger\n      body: {json.dumps(body)}\n"
         policy_file = directory / "policy.yaml"
         policy_file.write_text(
             f"""\
@@ -103,7 +104,7 @@ tasks:
         self.thread.join(timeout=5)
 
     def question(self) -> dict:
-        return self.store.attempts("younger", KEY)[-1].detail["questions"][-1]
+        return self.store.attempts("younger", self.key)[-1].detail["questions"][-1]
 
 
 @pytest.fixture
@@ -112,8 +113,8 @@ def quiz(chromium, tmp_path):
     made = []
     context = chromium.new_context()
 
-    def open_quiz(body: dict):
-        site = Site(tmp_path, body)
+    def open_quiz(body: dict, task_type: str = "equations", name: str = "Linear equations"):
+        site = Site(tmp_path, body, task_type, name)
         blocked = []
         page = context.new_page()
         page.on("pageerror", lambda error: blocked.append(f"page error: {error}"))
@@ -126,7 +127,7 @@ def quiz(chromium, tmp_path):
                 handler.abort()
 
         page.route("**/*", route)
-        page.goto(site.url + PATH)
+        page.goto(site.url + (PATH if task_type == "equations" else f"/tasks/{task_type}/{name.replace(' ', '%20')}"))
         made.append(site)
         return page, site, blocked
 

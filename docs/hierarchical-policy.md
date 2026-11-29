@@ -594,6 +594,35 @@ tasks:
 
 The load fails, naming the task and the field, for an unknown pattern or solution kind, a weight that is not a positive whole number, a pattern listed twice, a listed pattern that cannot give any of the task's solution kinds (`cube` with `solutions: [fraction]`), or a count outside its range. A fraction answer is asked in `fraction` form, an integer or root in `exact` form, and a decimal in `decimal:2` form.
 
+### Exponents tasks
+
+An `exponents` task generates expressions to simplify with the exponent laws. `rules` is a list of `rule` names with an optional `weight` (a whole number, default 1), `bases` lists `numbers` and `letters` (default both), and `max_rules` (1 to 3, default 2) is the most laws one question combines. Each question uses between 1 and `max_rules` laws, the first drawn by weight and the others from the listed rules, and its time is the `timeout` (default `3m`) times 0.5, 1, or 1.5 for one, two, or three laws. Left out, `rules` is every rule with weight 1.
+
+| Rule | Law |
+| --- | --- |
+| `product` | aᵐ · aⁿ = aᵐ⁺ⁿ |
+| `quotient` | aᵐ / aⁿ = aᵐ⁻ⁿ |
+| `power_of_power` | (aᵐ)ⁿ = aᵐⁿ |
+| `power_of_product` | (ab)ᵐ = aᵐbᵐ |
+| `power_of_quotient` | (a/b)ᵐ = aᵐ/bᵐ |
+| `zero` | a⁰ = 1 |
+
+```yaml
+tasks:
+  exponents:
+    Exponent laws:
+      groups: [older]
+      body:
+        rules:
+          - { rule: product, weight: 2 }
+          - { rule: quotient, weight: 2 }
+          - { rule: power_of_product, weight: 1 }
+        bases: [numbers, letters]
+        max_rules: 2
+```
+
+Number bases are 2, 3, 5, 10, and -2, and letter bases are a, b, x, and y. A question uses one kind of base. Every exponent is a whole number from 0 to 20, with no negative exponents. The question is asked in `exponent` form with one answer field and no Add solution button. Powers of numbers stay powers (2⁷, not 128), and a coefficient that comes from multiplying coefficients is worked out (6a⁵b²). A power of a power is also used inside a power of a product or quotient, and the worked solution names every law it uses. The load fails, naming the task and the field, for an unknown rule or base, a weight that is not a positive whole number, a rule listed twice, or `max_rules` outside 1 to 3.
+
 ### Spelling tasks
 
 A `spelling` task plays a recorded word, and he types it into a large box. The words are audio files the parent puts in directories under the household data directory. On the host that is `DAYWARDEN_DATA_DIR` in `.env`, `$HOME/daywarden` by default. It is mounted into the `decisions` container at `/var/lib/daywarden/data`, writable so that the parent portal's task page can move and retire words and write recordings made in the browser. Recordings waiting for the parent to keep them are in the hidden `.recordings` directory there, and are removed after a day. Spelling words being set up on the portal, with the setup's mode and directories, their sentence text, and the clips kept for them, are in the hidden `.weeks/<task name>` directory until the parent applies or cancels them. Everything the service moves or creates there keeps the host user as its owner. The `observations` container does not mount it, so it checks the spelling fields but not the recordings. `make up` creates it when it is missing. A plain `docker compose up` refuses to start without it rather than creating it owned by root. Every field is optional.

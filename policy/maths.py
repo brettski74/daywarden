@@ -810,11 +810,19 @@ def _power_atoms(node: Node, bases: list[Node], coefficients: list[Node], allow_
     if node[0] == "frac" and allow_frac:
         top_bases: list[Node] = []
         bottom_bases: list[Node] = []
-        problem = _power_atoms(node[1], top_bases, coefficients, False) or _power_atoms(
-            node[2], bottom_bases, coefficients, False
+        top_coefficients: list[Node] = []
+        bottom_coefficients: list[Node] = []
+        problem = _power_atoms(node[1], top_bases, top_coefficients, False) or _power_atoms(
+            node[2], bottom_bases, bottom_coefficients, False
         )
         if problem:
             return problem
+        for side_coefficients, side_bases in ((top_coefficients, top_bases), (bottom_coefficients, bottom_bases)):
+            # Each side of a fraction has its own coefficient.
+            if len(side_coefficients) > 1:
+                return "multiply the numbers into one coefficient"
+            if side_coefficients and side_coefficients[0] in side_bases:
+                return "combine the number with the power of the same number"
         if any(b in bottom_bases for b in top_bases):
             return "cancel the letters the top and bottom share"
         bases.extend(top_bases + bottom_bases)
@@ -833,7 +841,9 @@ def _power_atoms(node: Node, bases: list[Node], coefficients: list[Node], allow_
             bases.append(factor)
         elif factor[0] == "pow":
             base = factor[1]
-            if base[0] not in ("sym", "num"):
+            if base[0] == "group" and base[1][0] == "neg" and base[1][1][0] == "num":
+                base = base[1]  # a negative number as the base, such as (-2)^7
+            if base[0] not in ("sym", "num", "neg"):
                 return "write each letter or number as one power"
             if base in bases:
                 return "combine the repeated bases into one power"
@@ -856,7 +866,7 @@ def _strip_neg(node: Node) -> Node:
 
 def _exponent_problem(node: Node, expected: Node) -> str | None:
     if _contains(expected, ("pow",)) and not _contains(node, ("pow",)):
-        return "give the answer as a power"
+        return "write it as a power"
     bases: list[Node] = []
     coefficients: list[Node] = []
     problem = _power_atoms(node, bases, coefficients, allow_frac=_contains(expected, ("frac",)))

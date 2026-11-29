@@ -9,11 +9,12 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 
-from policy import maths_equations
+from policy import maths_equations, maths_exponents
 from policy.maths_quiz import Kind, Settings, parse_settings
 
 KINDS: dict[str, Kind] = {
     maths_equations.EQUATIONS: maths_equations.KIND,
+    maths_exponents.EXPONENTS: maths_exponents.KIND,
 }
 
 
