@@ -54,6 +54,7 @@ from policy.review import (
     attempts_report,
     confusions_report,
     facts_report,
+    maths_patterns_report,
     record_parent_check,
     trend_report,
     words_report,
@@ -104,6 +105,7 @@ REVIEWER_ADDRESSES = frozenset(
         ("GET", "/parent/api/attempts"),
         ("GET", "/parent/api/attempts/tasks/{kind}/{name}"),
         ("GET", "/parent/api/attempts/facts/{operation}"),
+        ("GET", "/parent/api/attempts/maths/{kind}"),
         ("GET", "/parent/api/attempts/words"),
         ("GET", "/parent/api/attempts/parts-of-speech"),
         ("GET", "/parent/api/attempts/{attempt_id}"),
@@ -329,6 +331,25 @@ def install_portal(
                 attempts,
                 client_names(policy),
                 operation,
+                now=now.clock.local(),
+                timezone=None if policy is None else policy.timezone,
+                pairs=list(request.query_params.multi_items()),
+            ),
+        )
+
+    @app.get("/parent/api/attempts/maths/{kind}")
+    async def attempt_maths_patterns(request: Request, kind: str) -> Response:
+        _username, refused = guard(request)
+        if refused is not None:
+            return refused
+        now = loaded()
+        policy = now.policy
+        return _json(
+            200,
+            maths_patterns_report(
+                attempts,
+                client_names(policy),
+                kind,
                 now=now.clock.local(),
                 timezone=None if policy is None else policy.timezone,
                 pairs=list(request.query_params.multi_items()),

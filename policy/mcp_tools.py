@@ -27,7 +27,7 @@ from policy.pool_admin import PoolAdmin
 from policy.portal import client_names
 from policy.parts_of_speech_report import LEFT_OUT, NO_PART, NO_POOL, TRY_CHOICES, pair_placements, word_asks
 from policy.parts_of_speech import word_key
-from policy.review import NOT_STORED, attempt_report, attempts_report, confusions_report, facts_report, trend_report, words_report
+from policy.review import NOT_STORED, attempt_report, attempts_report, confusions_report, facts_report, maths_patterns_report, trend_report, words_report
 from policy.spelling_report import POOL_CHOICES
 from policy.task_admin import TaskAdmin
 from policy.task_create import TaskChanges
@@ -518,6 +518,19 @@ def get_arithmetic_facts(sources: Sources, arguments: Mapping) -> dict:
     )
 
 
+def get_maths_patterns(sources: Sources, arguments: Mapping) -> dict:
+    now = sources.loaded()
+    policy = now.policy
+    return maths_patterns_report(
+        sources.attempts,
+        client_names(policy),
+        _text(arguments, "type"),
+        now=now.clock.local(),
+        timezone=None if policy is None else policy.timezone,
+        pairs=_attempt_pairs(arguments),
+    )
+
+
 def get_spelling_words(sources: Sources, arguments: Mapping) -> dict:
     """The words page's tiles and list. A named word adds its misspellings and the attempts that asked it."""
     now = sources.loaded()
@@ -731,6 +744,17 @@ READ_TOOLS: tuple[Tool, ...] = (
         get_arithmetic_facts,
         {"operation": {"type": "string", "description": "The operation, such as multiplication."}, **_ATTEMPT_FILTERS},
         ("client", "operation"), lambda arguments: str(arguments.get("operation", "")),
+    ),
+    Tool(
+        "get_maths_patterns", "attempts", "read",
+        "One maths task type's patterns for a client group, as its pattern summary page shows them: one row for each pattern "
+        "(equations and inequalities), rule (exponents, a question counting once for each rule it used), or problem (word_problems). "
+        "Each row has asked, first (right on the first try), later (right on a later try), form (tries with the right value in the "
+        "wrong form), missed (no points), missed_percent, median_ms of right answers, and its questions newest first, each with "
+        "its attempt.",
+        get_maths_patterns,
+        {"type": {"type": "string", "description": "equations, exponents, inequalities, or word_problems."}, **_ATTEMPT_FILTERS},
+        ("client", "type"), lambda arguments: str(arguments.get("type", "")),
     ),
     Tool(
         "get_spelling_words", "attempts", "read",
