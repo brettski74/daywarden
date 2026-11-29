@@ -199,6 +199,8 @@ def prompt_for(kind: str, letter: str) -> tuple[str, str]:
         return f"Solve for {letter}. Give your answer as a fraction in simplest form.", "fraction"
     if kind == "decimal":
         return f"Solve for {letter}. Give your answer to {PLACES} decimal places.", f"decimal:{PLACES}"
+    if kind == "root":
+        return f"Solve for {letter}. Give exact answers, with roots in simplest form.", "exact"
     return f"Solve for {letter}. Give exact answers.", "exact"
 
 

@@ -119,13 +119,31 @@ def test_a_generated_question_asks_what_the_task_says_and_gives_the_answer_in_bo
         ("both", "Solve. Write your answer as an inequality and in interval notation.", ["Inequality", "Interval"]),
     ):
         made = maths_inequalities.generate(KIND.parse_fields({"answer_form": ask}), rng)
-        assert made["prompt"] == prompt and made["fields"] == fields and made["ask"] == ask
+        simplest = " Give the end points in simplest form." if made["kind"] in ("fraction", "root") else ""
+        assert made["prompt"] == prompt + simplest and made["fields"] == fields and made["ask"] == ask
         assert len(made["answers"]) == len(fields) and made["letter"] is None
         assert [item["note"] for item in made["steps"][-2:]] == ["The answer as an inequality", "The answer in interval notation"] or (
             made["steps"][-1]["note"] == "The answer in interval notation"
         )
         assert made["steps"][-1]["latex"] == made["shown"][1] and made["shown"][0] in [item["latex"] for item in made["steps"]]
         assert {tool["label"] for tool in made["tools"]} == {"≤", "≥", "∞", "(", ")", "[", "]"}
+
+
+def test_an_exact_decimal_end_point_is_right_because_the_prompt_never_asks_for_a_fraction():
+    rng = random.Random(4)
+    made = next(
+        draft
+        for draft in (maths_inequalities.generate(KIND.parse_fields({"patterns": ["one_step"], "solutions": ["fraction"]}), rng) for _ in range(200))
+        if draft["kind"] == "fraction" and draft["ask"] == "both" and "\\frac{3}{2}" in draft["answers"][0]
+    )
+    assert "fraction" not in made["prompt"] and made["prompt"].endswith("Give the end points in simplest form.")
+    letter = made["variable"]
+    inequality = made["answers"][0].replace("\\frac{3}{2}", "1.5")
+    interval = made["answers"][1].replace("\\frac{3}{2}", "1.5")
+    marked = maths_inequalities.mark_inequality(made["answers"][0], inequality, letter, made["form"])
+    assert marked.kind == "right", inequality
+    assert maths_inequalities.mark_interval(made["answers"][1], interval, made["form"]).kind == "right", interval
+    assert maths_inequalities.mark_inequality(made["answers"][0], made["answers"][0].replace("\\frac{3}{2}", "1.4"), letter, made["form"]).kind == "wrong"
 
 
 def test_mixed_asks_an_inequality_or_an_interval_at_random():
@@ -375,7 +393,7 @@ def load_text(directory: Path, body: dict):
 def test_the_page_gets_the_field_labels_and_toolbar_buttons_but_never_the_answers(tmp_path):
     quiz = Quiz(tmp_path, {"patterns": ["brackets"], "answer_form": "both", "maximum_questions": 3, "correct_answers_required": 2})
     question = quiz.start()
-    assert question["prompt"] == "Solve. Write your answer as an inequality and in interval notation."
+    assert question["prompt"].startswith("Solve. Write your answer as an inequality and in interval notation.")
     assert question["fields"] == ["Inequality", "Interval"] and question["letter"] is None
     assert [tool["label"] for tool in question["tools"]] == ["≤", "≥", "∞", "(", ")", "[", "]"]
     assert question["answers"] is None and "steps" not in question

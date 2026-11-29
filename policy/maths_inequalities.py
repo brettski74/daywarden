@@ -54,6 +54,8 @@ SOLUTION_KINDS = ("integer", "fraction", "root")
 ANSWER_FORMS = ("inequality", "interval", "both", "mixed")
 DEFAULT_FORM = "both"
 
+# Added to the prompt when an end point may be a fraction or a root, which must then be in simplest form.
+SIMPLEST = " Give the end points in simplest form."
 PROMPTS = {
     "inequality": "Solve. Write your answer as an inequality.",
     "interval": "Solve. Write your answer in interval notation.",
@@ -534,10 +536,11 @@ def generate(fields: Mapping, rng: random.Random) -> dict:
     answers = {"inequality": [inequality], "interval": [interval], "both": [inequality, interval]}[ask]
     return {
         "latex": made["latex"],
-        "prompt": PROMPTS[ask],
+        "prompt": PROMPTS[ask] + (SIMPLEST if kind in ("fraction", "root") else ""),
         "letter": None,
         "variable": letter,
-        "form": "fraction" if kind == "fraction" else "exact",
+        # Exact, never fraction: the prompt does not ask for a fraction, so 1.5 > y is as right as 3/2 > y.
+        "form": "exact",
         "ask": ask,
         "answers": answers,
         "shown": [inequality, interval],
