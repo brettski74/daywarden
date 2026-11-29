@@ -14,8 +14,10 @@ import {
 import { ApiError, api, pageOf } from "../api";
 import { Dialog } from "../components/Dialog";
 import { CapitalisationEditor } from "../components/CapitalisationEditor";
+import { WordProblemEditor } from "../components/WordProblemEditor";
 import { SentenceEditor } from "../components/SentenceEditor";
 import * as capital from "../capitalisation";
+import * as word from "../wordProblems";
 import { label } from "../labels";
 import { kindOf, poolData, type PoolKind, type PoolReport } from "../pools";
 import {
@@ -46,17 +48,25 @@ type Result = {
 const SAVE_FIRST = "Save the changes on this page first.";
 const NAME_NEEDED = "Give the pool a name.";
 
-/** What differs between the pools' sentence editors: how the blocks are made, judged, sent, and drawn. */
+type Errors = Record<string, word.ProblemError[]>;
+
+/** What differs between the pools' editors: how the blocks are made, judged, sent, and drawn. */
 type Editor = {
+  /** The key a save sends the blocks under, which is the key the pool file lists them under. */
+  items: "sentences" | "problems";
+  fixFirst: string;
   loaded: (data: PoolData) => unknown[];
   changed: (data: PoolData, blocks: unknown[]) => boolean;
-  blocked: (blocks: unknown[]) => boolean;
+  /** Whether the blocks stop a save. ``errors`` is what the service's checks say, for the editor that has them. */
+  blocked: (blocks: unknown[], errors: Errors) => boolean;
   request: (blocks: unknown[]) => unknown;
-  counts: (blocks: unknown[]) => string;
-  draw: (props: { data: PoolData; blocks: unknown[]; poolLevel: string; onBlocks: (change: (blocks: unknown[]) => unknown[]) => void }) => ReactNode;
+  counts: (blocks: unknown[], errors: Errors) => string;
+  draw: (props: { data: PoolData; blocks: unknown[]; poolLevel: string; errors: Errors; onBlocks: (change: (blocks: unknown[]) => unknown[]) => void }) => ReactNode;
 };
 
 const PARTS_EDITOR: Editor = {
+  items: "sentences",
+  fixFirst: FIX_FIRST,
   loaded: (data) => loaded(data),
   changed: (data, blocks) => blocksChanged(data, blocks as Block[]),
   blocked: (blocks) => blocked(blocks as Block[]),
@@ -67,6 +77,8 @@ const PARTS_EDITOR: Editor = {
   ),
 };
 const CAPITALISATION_EDITOR: Editor = {
+  items: "sentences",
+  fixFirst: FIX_FIRST,
   loaded: (data) => capital.loaded(data as unknown as capital.CapPoolData),
   changed: (data, blocks) => capital.blocksChanged(data as unknown as capital.CapPoolData, blocks as capital.CapBlock[]),
   blocked: (blocks) => capital.blocked(blocks as capital.CapBlock[]),
@@ -77,8 +89,60 @@ const CAPITALISATION_EDITOR: Editor = {
   ),
 };
 
+const WORD_EDITOR: Editor = {
+  items: "problems",
+  fixFirst: "Fix the problems marked in the word problems first.",
+  loaded: (data) => word.loaded(data as unknown as word.WordPoolData),
+  changed: (data, blocks) => word.blocksChanged(data as unknown as word.WordPoolData, blocks as word.WordBlock[]),
+  blocked: (blocks, errors) => word.blocked(blocks as word.WordBlock[], errors),
+  request: (blocks) => word.toRequest(blocks as word.WordBlock[]),
+  counts: (blocks, errors) => word.countsText(blocks as word.WordBlock[], errors),
+  draw: ({ data, blocks, poolLevel, errors, onBlocks }) => (
+    <WordProblemEditor data={data as unknown as word.WordPoolData} blocks={blocks as word.WordBlock[]} poolLevel={poolLevel} errors={errors} onBlocks={onBlocks as never} />
+  ),
+};
+
 function editorOf(kind: PoolKind): Editor {
+  if (kind.list.includes("word-problem")) return WORD_EDITOR;
   return kind.list.includes("capitalisation") ? CAPITALISATION_EDITOR : PARTS_EDITOR;
+}
+
+/** How long the page waits after an edit before asking the service to check the problems. */
+const CHECK_AFTER = 400;
+
+/**
+ * What the service's load checks say about each word problem as the page is edited, by the problem's id.
+ * A problem is asked about once for each wording of it, and a wording already answered is not asked again.
+ * Other pools have no such checks.
+ */
+function useProblemChecks(kind: PoolKind, editor: Editor, blocks: unknown[], level: string): Errors {
+  const [results, setResults] = useState<Record<string, word.ProblemError[]>>({});
+  const asked = useRef(new Set<string>());
+  const enabled = editor === WORD_EDITOR;
+  const wordBlocks = enabled ? (blocks as word.WordBlock[]) : [];
+  useEffect(() => {
+    if (!enabled) return;
+    const missing = wordBlocks
+      .map((block) => ({ block, key: word.checkKey(level, block) }))
+      .filter(({ key }) => !(key in results) && !asked.current.has(key));
+    if (missing.length === 0) return;
+    const timer = window.setTimeout(async () => {
+      missing.forEach(({ key }) => asked.current.add(key));
+      try {
+        const answer = await api<{ problems: word.ProblemError[][] }>(`${kind.data}/check`, {
+          page: `/parent${kind.list}`,
+          method: "POST",
+          signedOut: "refuse",
+          body: { level_of_difficulty: level, problems: missing.map(({ block }) => word.toFile(block)) },
+        });
+        setResults((current) => ({ ...current, ...Object.fromEntries(missing.map(({ key }, index) => [key, answer.problems[index] ?? []])) }));
+      } catch {
+        missing.forEach(({ key }) => asked.current.delete(key));
+      }
+    }, CHECK_AFTER);
+    return () => window.clearTimeout(timer);
+  }, [enabled, wordBlocks, level, results, kind]);
+  return Object.fromEntries(wordBlocks.map((block) => [block.id, results[word.checkKey(level, block)] ?? []]));
 }
 
 export async function poolLoader({ request, params }: LoaderFunctionArgs): Promise<PoolData> {
@@ -137,8 +201,9 @@ function PoolEditor({ data }: { data: PoolData }) {
   const nameTrouble = renaming !== null && renaming.trim() === "" ? NAME_NEEDED : null;
   const changed = poolLevel.trim() !== data.level_of_difficulty.trim() || (edited !== null && editor.changed(data, edited));
   const dirty = renaming !== null ? renaming.trim() !== data.name : changed;
-  const held = renaming !== null ? nameTrouble !== null : levelTrouble !== null || editor.blocked(blocks);
-  const fixFirst = renaming !== null ? (nameTrouble ?? "") : (levelTrouble ?? FIX_FIRST);
+  const errors = useProblemChecks(kind, editor, blocks, poolLevel);
+  const held = renaming !== null ? nameTrouble !== null : levelTrouble !== null || editor.blocked(blocks, errors);
+  const fixFirst = renaming !== null ? (nameTrouble ?? "") : (levelTrouble ?? editor.fixFirst);
   const busy = fetcher.state !== "idle";
 
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname);
@@ -158,7 +223,7 @@ function PoolEditor({ data }: { data: PoolData }) {
       post({ intent: "rename", name: renaming, version: data.version });
       return;
     }
-    post({ intent: "save", version: data.version, level_of_difficulty: poolLevel, sentences: editor.request(blocks) });
+    post({ intent: "save", version: data.version, level_of_difficulty: poolLevel, [editor.items]: editor.request(blocks) });
   }, [busy, dirty, held, fixFirst, renaming, post, data.version, poolLevel, blocks, editor]);
 
   useEffect(() => {
@@ -213,7 +278,7 @@ function PoolEditor({ data }: { data: PoolData }) {
     [shownBlocks],
   );
 
-  const count = data.sentences.length;
+  const count = (editor.items === "problems" ? (data as unknown as word.WordPoolData).problems : data.sentences).length;
   return (
     <>
       <ContextBar>
@@ -314,18 +379,18 @@ function PoolEditor({ data }: { data: PoolData }) {
       <hr className="task-divider" />
 
       <fieldset className="lock-area" disabled={renaming !== null} inert={renaming !== null}>
-        {editor.draw({ data, blocks, poolLevel: poolLevel.trim() || DEFAULT_LEVEL, onBlocks: changeBlocks })}
+        {editor.draw({ data, blocks, poolLevel: poolLevel.trim() || DEFAULT_LEVEL, errors, onBlocks: changeBlocks })}
       </fieldset>
 
       <StatusBar>
         {result && <Outcome result={result} />}
-        <span>{editor.counts(blocks)}</span>
+        <span>{editor.counts(blocks, errors)}</span>
       </StatusBar>
 
       {deleting && (
         <Dialog
           title="Delete this pool?"
-          message={`"${data.name}" and its ${count} sentence${count === 1 ? "" : "s"} are removed. A pool that a task uses cannot be deleted.`}
+          message={`"${data.name}" and its ${count} ${kind.item}${count === 1 ? "" : "s"} are removed. A pool that a task uses cannot be deleted.`}
           confirm="Delete"
           cancel="Cancel"
           onConfirm={() => {

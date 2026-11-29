@@ -13,6 +13,7 @@ permissions:
   tasks: [create, read, update]
   sentence_pools: [create, read, update]
   capitalisation_pools: [create, read, update]
+  word_problem_pools: [create, read, update]
   attempts: [read]
   usage: [read]
   rule_sets: [create, read, update]

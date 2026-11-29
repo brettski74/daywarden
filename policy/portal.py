@@ -61,7 +61,8 @@ from policy.review import (
 from policy.sounds import media_type
 from policy.spelling_directories import from_query
 from policy.policy_admin import PolicyChanges
-from policy.pool_admin import CAPITALISATION, PoolAdmin
+from policy import maths_page
+from policy.pool_admin import CAPITALISATION, WORD_PROBLEMS, PoolAdmin
 from policy.task_admin import TaskAdmin, missing
 from policy.task_create import TaskChanges
 from policy.tasks import AttemptStore, TaskKey
@@ -235,6 +236,7 @@ def install_portal(
     pools = PoolAdmin(tasks) if tasks is not None else None
     policy_changes = PolicyChanges(tasks) if tasks is not None else None
     capitalisation_pools = PoolAdmin(tasks, CAPITALISATION) if tasks is not None else None
+    word_problem_pools = PoolAdmin(tasks, WORD_PROBLEMS) if tasks is not None else None
     gate = PortalGate(accounts, loaded)
     guard = gate.guard
     acting = gate.acting
@@ -671,6 +673,19 @@ def install_portal(
 
     pool_routes("parts-of-speech-pools", pools, "Parts of speech")
     pool_routes("capitalisation-pools", capitalisation_pools, "Capitalisation")
+
+    # The live check of a word problem pool page. It is registered before the pool routes, whose {pool_id} would match it.
+    @app.post("/parent/api/word-problem-pools/check")
+    async def word_problem_check(request: Request) -> Response:
+        body, _username, refused = await acting(request)
+        if refused is not None:
+            return refused
+        if word_problem_pools is None:
+            return _json(404, {"error": "Word problem pools cannot be edited here."})
+        answer = word_problem_pools.check(body)
+        return _json(answer.status, answer.body)
+
+    pool_routes("word-problem-pools", word_problem_pools, "Word problem")
 
     @app.get("/parent/api/new-task/audio/{pool}/{file_name}")
     async def new_task_audio(request: Request, pool: str, file_name: str) -> Response:

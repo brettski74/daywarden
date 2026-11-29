@@ -3707,4 +3707,140 @@ p.task-gone {
 
 .maths-steps {
   padding-left: 1.4rem;
+
+/* The word problem pool editor: one expandable section for each problem, with rows of boxes and rendered maths inside. */
+
+.wp-problem {
+  margin: 0.6rem 0;
+  padding: 0.4rem 0.6rem;
+  border: 0.08rem solid var(--border);
+  border-radius: 0.4rem;
+}
+
+.wp-problem[data-changed] {
+  background: var(--changed-bg);
+}
+
+.wp-problem[data-over] {
+  outline: 0.15rem solid var(--focus-ring);
+}
+
+.wp-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.wp-fold {
+  flex: 1;
+  min-width: 0;
+}
+
+.wp-buttons {
+  display: flex;
+  gap: 0.2rem;
+}
+
+.wp-head-problem {
+  margin: 0.2rem 0 0;
+}
+
+.wp-section {
+  margin: 0.8rem 0;
+  border: 0.08rem solid var(--border);
+  border-radius: 0.3rem;
+}
+
+.wp-field {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0.6rem 0;
+}
+
+.wp-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+}
+
+.wp-level input {
+  max-width: 8rem;
+}
+
+.wp-row {
+  margin: 0.4rem 0;
+}
+
+.wp-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.wp-wrap {
+  flex-wrap: wrap;
+}
+
+.wp-line math-field {
+  flex: 1;
+  min-width: 12rem;
+}
+
+.wp-letter {
+  width: 4rem;
+}
+
+.wp-number,
+.wp-places {
+  width: 7rem;
+}
+
+.wp-unit {
+  width: 8rem;
+}
+
+.wp-name,
+.wp-note {
+  flex: 1;
+  min-width: 10rem;
+}
+
+.wp-asked {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+/* A maths box: the bundled MathLive field, in the portal's input colours. Its keyboard and menu buttons stay hidden. */
+.maths-box,
+math-field {
+  display: block;
+  font-size: 1.15rem;
+  padding: 0.2rem 0.5rem;
+  border: 0.08rem solid var(--input-border);
+  border-radius: 0.3rem;
+  background: var(--input-bg);
+  color: var(--input-text);
+  min-width: 0;
+}
+
+math-field:focus-within {
+  outline: 0.15rem solid var(--focus-ring);
+}
+
+math-field[aria-invalid="true"] {
+  border-color: var(--failure-text);
+}
+
+math-field[data-changed] {
+  background: var(--changed-bg);
+}
+
+math-field::part(virtual-keyboard-toggle),
+math-field::part(menu-toggle) {
+  display: none;
+}
+
+.wp-head .rule-handle {
+  align-self: flex-start;
 }

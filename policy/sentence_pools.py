@@ -56,6 +56,11 @@ class Pool:
     sentences: tuple[object, ...]  # raw sentence mappings; parts_of_speech parses them
 
 
+def items_key(folder: str) -> str:
+    """Return the key that lists a pool's items in ``folder``: ``sentences``, or ``problems`` for word problems."""
+    return _ITEMS.get(folder, "sentences")
+
+
 def config_root(root: Path | None = None) -> Path:
     """Return the config directory that holds ``parts_of_speech_pools``."""
     if root is not None:
@@ -204,7 +209,7 @@ def load_named(names: Sequence[str], root: Path | None = None, folder: str = POO
         path = by_name.get(name)
         if path is None:
             continue
-        found[name] = load_pool(path, _ITEMS.get(folder, "sentences"))
+        found[name] = load_pool(path, items_key(folder))
     return found
 
 

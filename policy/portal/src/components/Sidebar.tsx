@@ -17,7 +17,7 @@ import { NavLink, useLocation, useNavigate } from "react-router";
 import { signOut } from "../api";
 import { forgetSession, type Session } from "../session";
 import { useExpander } from "../motion";
-import { CAPITALISATION_POOLS, PARTS_POOLS } from "../pools";
+import { CAPITALISATION_POOLS, PARTS_POOLS, WORD_PROBLEM_POOLS } from "../pools";
 import { MCP } from "../mcp";
 import { HISTORY } from "../configHistory";
 import { ACCOUNT } from "../pages/Account";
@@ -113,7 +113,7 @@ function TaskGroup({ tasks }: { tasks: TaskRef[] }) {
 /** Asset Administration: what tasks draw on, such as the parts of speech pools. */
 function AssetGroup() {
   const { pathname } = useLocation();
-  const onAssetPage = [PARTS_POOLS, CAPITALISATION_POOLS].some(({ list }) => pathname === list || pathname.startsWith(`${list}/`));
+  const onAssetPage = [PARTS_POOLS, CAPITALISATION_POOLS, WORD_PROBLEM_POOLS].some(({ list }) => pathname === list || pathname.startsWith(`${list}/`));
   return (
     <NavGroup id="asset-list" label="Asset Administration" icon={Library} storageKey={ASSETS_KEY} onItsPage={onAssetPage} hint="The asset list stays open while an asset page is open">
       <li>
@@ -121,6 +121,9 @@ function AssetGroup() {
       </li>
       <li>
         <NavLink to={PARTS_POOLS.list}>{PARTS_POOLS.title}</NavLink>
+      </li>
+      <li>
+        <NavLink to={WORD_PROBLEM_POOLS.list}>{WORD_PROBLEM_POOLS.title}</NavLink>
       </li>
     </NavGroup>
   );

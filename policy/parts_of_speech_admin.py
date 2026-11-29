@@ -110,14 +110,14 @@ def pool_list(root: Path, folder: str = sentence_pools.POOLS_DIR) -> list[dict]:
             pools.append(entry)
             continue
         if not isinstance(data, Mapping):
-            entry["problem"] = "The file is not a mapping with name and sentences."
+            entry["problem"] = f"The file is not a mapping with name and {sentence_pools.items_key(folder)}."
             pools.append(entry)
             continue
         name = data.get("name")
         if isinstance(name, str) and name.strip():
             entry["name"] = name.strip()
         entry[LEVEL] = shown_level(data.get(LEVEL))
-        listed = data.get("sentences")
+        listed = data.get(sentence_pools.items_key(folder))
         entry["sentences"] = len(listed) if isinstance(listed, list) else 0
         pools.append(entry)
     pools.sort(key=lambda entry: (str(entry["name"]).casefold(), str(entry["name"]), str(entry["id"])))

@@ -113,6 +113,18 @@ def test_a_first_install_creates_the_capitalisation_pools_the_sample_task_names(
         assert (pools / f"{name}.sample").read_bytes() == (pools / name).read_bytes()
 
 
+def test_a_first_install_creates_the_word_problem_pools_the_sample_tasks_name(host, package):
+    """S050.7: the sample policy's commented word problems task names a pool, so the pool goes with the install."""
+    done = host.install(package)
+    assert done.returncode == 0, done.stderr + done.stdout
+    pools = host.root / "config" / "word_problem_pools"
+    names = sorted(path.name for path in (ROOT / "config" / "word_problem_pools").iterdir() if path.suffix in (".yaml", ".yml"))
+    assert names
+    for name in names:
+        assert (pools / name).read_bytes() == (ROOT / "config" / "word_problem_pools" / name).read_bytes()
+        assert (pools / f"{name}.sample").read_bytes() == (pools / name).read_bytes()
+
+
 def test_a_first_install_creates_the_sentence_pools_the_sample_tasks_name(host, package):
     """S031: the sample parts of speech tasks name pools, so a new install that lacked them would not start."""
     done = host.install(package)

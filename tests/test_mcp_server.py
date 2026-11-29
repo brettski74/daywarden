@@ -394,7 +394,7 @@ def test_an_approved_agent_initializes_and_lists_its_tools(service):
     assert json.loads(body)["result"]["serverInfo"]["name"] == "daywarden"
     assert tool_names(service, tokens["access_token"]) == [
         "list_tasks", "get_task", "list_attempts", "get_task_trend", "get_arithmetic_facts", "get_spelling_words",
-        "get_parts_of_speech_confusions", "get_attempt", "get_usage", "list_requests",
+        "get_parts_of_speech_confusions", "get_attempt", "get_usage", "list_requests", "preview_maths_task",
     ]
     assert [entry["outcome"] for entry in activity(service, cookie)] == ["approved"]
 

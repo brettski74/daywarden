@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 
-from policy import spelling, spelling_directories
+from policy import maths_admin, spelling, spelling_directories
 from policy.arithmetic import ARITHMETIC
 from policy.mcp_tools import (
     Sources,
@@ -46,7 +46,8 @@ from policy.number_lists_admin import ARITHMETIC_SETTINGS, ARITHMETIC_TABLES, SK
 from policy.parts_of_speech import PARTS_OF_SPEECH, entry_positions, split_words
 from policy.parts_of_speech_admin import LEVEL, pool_list
 from policy.parts_of_speech_admin import SETTINGS as PARTS_OF_SPEECH_SETTINGS
-from policy.sentence_pools import CAPITALISATION_DIR, POOLS_DIR
+from policy.sentence_pools import CAPITALISATION_DIR, POOLS_DIR, WORD_PROBLEMS_DIR
+from policy.word_problems import WORD_PROBLEMS
 from policy.skip_counting import SKIP_COUNTING
 from policy.task_admin import COMMON_FIELDS, NOT_FOR_PARENT_CHECK, SPELLING_SETTINGS, Agent, Answer, acting
 from policy.task_create import NEW_TYPES, TaskChanges
@@ -146,6 +147,33 @@ def _settings_of(kind: str) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str
     return (), (), ()
 
 
+def _maths_names(kind: str) -> tuple[str, ...]:
+    """Return the body fields an equations, exponents, or inequalities task has: its list, its choices, and its settings."""
+    shape = maths_admin.SHAPES[kind]
+    return (shape.list_field, *(field for field, _ in shape.choices), *shape.scalars, *maths_admin.SETTINGS)
+
+
+def _maths_field(request: dict, kind: str, name: str, value: object) -> None:
+    """Add a maths body field to the request the task page sends: a list as rows, a choice as names, a setting as text."""
+    shape = maths_admin.SHAPES[kind]
+    if name == shape.list_field:
+        items = [value] if isinstance(value, (str, Mapping)) else value
+        if not isinstance(items, list):
+            raise ValueError(f"{name} must be a list of names, or of {{\"{shape.key}\": name, \"weight\": n}}.")
+        rows = []
+        for item in items:
+            if isinstance(item, str):
+                item = {"id": item}
+            if not isinstance(item, Mapping):
+                raise ValueError(f"{name} must be a list of names, or of {{\"{shape.key}\": name, \"weight\": n}}.")
+            rows.append({"id": item.get(shape.key, item.get("id")), "weight": item.get("weight", 1)})
+        request[name] = rows
+    elif name in dict(shape.choices):
+        request[name] = _names(value, name)
+    else:
+        request.setdefault("settings", {})[name] = _setting_text(value, name)
+
+
 def task_request(sources: Sources, kind: str, settings: object) -> dict:
     """Return the request a task page sends for ``settings``, naming only the fields they name.
 
@@ -179,8 +207,14 @@ def task_request(sources: Sources, kind: str, settings: object) -> dict:
                 request["help_points"] = _names(value, name)
             elif name == "parts_of_speech" and kind == PARTS_OF_SPEECH:
                 request["parts_of_speech"] = _names(value, name)
+            elif name == "pools" and kind == WORD_PROBLEMS:
+                request["pools"] = _pool_names(sources, value, kind)
+            elif kind == WORD_PROBLEMS and name in maths_admin.SETTINGS:
+                request.setdefault("settings", {})[name] = _setting_text(value, name)
+            elif kind in maths_admin.SHAPES and name in _maths_names(kind):
+                _maths_field(request, kind, name, value)
             else:
-                known = ", ".join(("groups", *common, *own, *tables, *others))
+                known = ", ".join(("groups", *common, *own, *tables, *others, *(_maths_names(kind) if kind in maths_admin.SHAPES else maths_admin.SETTINGS if kind == WORD_PROBLEMS else ())))
                 raise ValueError(f"{name} is not a setting of a {kind} task. Its settings are {known}.")
         except ValueError as error:
             reasons.append(str(error))
@@ -202,7 +236,7 @@ def _directory(sources: Sources, name: str, value: object) -> str:
 def _pool_names(sources: Sources, value: object, kind: str = PARTS_OF_SPEECH) -> list[str]:
     """Return the names of the pools a parts of speech or capitalisation task chooses by id. An id of the other kind is refused."""
     ids = _names(value, "pools")
-    folder = CAPITALISATION_DIR if kind == CAPITALISATION else POOLS_DIR
+    folder = {CAPITALISATION: CAPITALISATION_DIR, WORD_PROBLEMS: WORD_PROBLEMS_DIR}.get(kind, POOLS_DIR)
     found = {entry["id"]: entry["name"] for entry in pool_list(_tasks(sources).policy_file.parent, folder) if "problem" not in entry}
     unknown = [pool for pool in ids if pool not in found]
     if unknown:
@@ -473,7 +507,9 @@ _SETTINGS = {
         "{\"value\": 5, \"weight\": 2}. Arithmetic rows take no weight, and one given is ignored, because questions are "
         "weighted from his record. "
         "A parts of speech task's pools are "
-        "pool ids from list_sentence_pools, and a capitalisation task's from list_capitalisation_pools. A spelling task's directories are existing paths from the data directory. "
+        "pool ids from list_sentence_pools, a capitalisation task's from list_capitalisation_pools, and a word problems task's from list_word_problem_pools. "
+        "An equations, exponents, inequalities, or word problems task's own fields are as get_task shows them under maths, "
+        "such as patterns (a list of names, or of {\"pattern\": name, \"weight\": n}), solutions, rules, bases, max_rules, and answer_form. A spelling task's directories are existing paths from the data directory. "
         "null clears a setting."
     ),
 }
@@ -524,7 +560,8 @@ def _pool_target(arguments: Mapping) -> str:
 WRITE_TOOLS: tuple[Tool, ...] = (
     Tool(
         "create_task", "tasks", "create",
-        "Make a task, as the new task page does: arithmetic, capitalisation, parts_of_speech, skip_counting, or spelling. "
+        "Make a task, as the new task page does: arithmetic, capitalisation, equations, exponents, inequalities, parts_of_speech, "
+        "skip_counting, spelling, or word_problems. "
         "A spelling task's words are set in the portal.",
         create_task, {**_TASK_KEY, "settings": _SETTINGS, **_DRY_RUN}, ("type", "name"), _key_target, write=True,
     ),
