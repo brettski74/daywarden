@@ -32,3 +32,32 @@ One part of speech's explanation in **Help**: what it is, the kinds of word it c
 
 **Try it**:
 The short sentences at the end of a **Lesson** where the child marks every word of that part of speech and is told straight away why each is right or wrong.
+
+### Maths
+
+**Answer form**:
+What a maths question tells the child to give: an exact answer, a fraction in simplest form, a decimal to a number of places, or exponent form. An answer with the right value in another form uses a try but does not end the question.
+
+**Simplest form**:
+An exact answer with fractions in lowest terms, no root in a denominator, roots simplified (2√3, not √12), and whole numbers written as whole numbers. A terminating decimal counts unless the answer form asks for a fraction, and exponent form asks for a single power or product of powers (2⁷, not 128).
+_Avoid_: Reduced form, canonical form
+
+**Pattern**:
+One shape of generated maths question with a fixed method of solution, such as brackets on both sides, filled with new numbers each time it is asked.
+_Avoid_: Template, question type
+
+**Worked solution**:
+The steps of a maths question's method, in order, shown to the child after he misses it and kept on the attempt page.
+_Avoid_: Working, answer key
+
+**Word problem**:
+A problem told in words, which the child answers by defining variables, writing a system of equations, and giving the asked quantities.
+
+**Formula problem**:
+A problem built on given formulas, which the child answers by isolating one letter and giving its value to a stated number of places.
+
+**Quantity**:
+A named amount in a **Word problem**, such as "Zoe's coins", that a child's variable can stand for. Every quantity has a value the problem determines.
+
+**Distractor**:
+A **Quantity** the problem determines but does not need or ask for, offered so the choice of quantities does not give the method away.
