@@ -767,8 +767,10 @@ READ_TOOLS: tuple[Tool, ...] = (
     ),
     Tool(
         "get_attempt", "attempts", "read",
-        "One attempt's page: its summary, answers, and timings, with an arithmetic, capitalisation, parts of speech, or spelling "
-        "attempt's runs. A parts of speech try has each word's row, or left out, judged as the quiz judged it. "
+        "One attempt's page: its summary, answers, and timings, with an arithmetic, capitalisation, maths, parts of speech, or spelling "
+        "attempt's runs. A maths attempt (equations, exponents, inequalities, or word_problems) has each question as LaTeX with its right "
+        "answers, every try's answers, verdict (right, form for the right value in the wrong form, or wrong), hint, points, and time, and "
+        "its worked solution as steps in LaTeX. A parts of speech try has each word's row, or left out, judged as the quiz judged it. "
         "A parts of speech sentence's outcome is correct, incorrect, timeout, or help for one ended by opening help.",
         get_attempt, {"id": {"type": ["string", "integer"], "description": "The attempt's number."}}, ("id",),
         lambda arguments: str(arguments.get("id", "")),

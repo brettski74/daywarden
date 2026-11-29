@@ -39,7 +39,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 
-from policy import capitalisation_admin, clips, number_lists_admin, parts_of_speech_admin, spelling, spelling_directories
+from policy import capitalisation_admin, clips, maths_admin, number_lists_admin, parts_of_speech_admin, spelling, spelling_directories
 from policy.arithmetic import ARITHMETIC
 from policy.check import load_required
 from policy.hierarchy import ConfigError, Policy, task_files
@@ -216,6 +216,10 @@ class TaskAdmin:
             body["parts_of_speech"] = parts_of_speech_admin.page(written, self.policy_file.parent)
         elif kind == CAPITALISATION:
             body["capitalisation"] = capitalisation_admin.page(written, self.policy_file.parent)
+        elif kind in maths_admin.SHAPES:
+            body["maths"] = maths_admin.page(kind, written)
+        elif kind == maths_admin.WORD_PROBLEMS:
+            body["word_problems"] = maths_admin.word_problems_page(written, self.policy_file.parent)
         elif kind == SKIP_COUNTING:
             body["skip_counting"] = number_lists_admin.skip_counting_page(written)
         elif kind == ARITHMETIC:
@@ -729,6 +733,12 @@ def _changes(kind: str, written: WrittenTask, request: Mapping) -> dict[str, obj
         body.update(capitalisation_admin.help_changes(written, request))
         if request.get("sentences") is not None:
             raise ValueError("Sentences are edited on a capitalisation pool's page under Asset Administration.")
+    elif kind in maths_admin.SHAPES:
+        _diff(body, written.body, request.get("settings"), (*maths_admin.SETTINGS, *maths_admin.SHAPES[kind].scalars))
+        body.update(maths_admin.list_changes(kind, written, request))
+    elif kind == maths_admin.WORD_PROBLEMS:
+        _diff(body, written.body, request.get("settings"), maths_admin.SETTINGS)
+        body.update(capitalisation_admin.list_changes(written, request))
     elif kind == SKIP_COUNTING:
         _diff(body, written.body, request.get("settings"), number_lists_admin.SKIP_COUNTING_SETTINGS)
         body.update(number_lists_admin.list_changes(written, number_lists_admin.SKIP_COUNTING_TABLES, request.get("lists")))

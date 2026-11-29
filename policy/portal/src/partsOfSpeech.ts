@@ -15,6 +15,8 @@ export const SETTINGS = ["timeout", "correct_answers_required", "minimum_questio
 export const DEFAULT_TIMEOUT = "90s";
 /** What a capitalisation task's empty Timeout shows (S040.2). */
 export const CAPITALISATION_TIMEOUT = "60s";
+/** What a word problems task's empty Timeout shows (S050.6). */
+export const WORD_PROBLEMS_TIMEOUT = "3m";
 export const NO_POOLS = "Choose at least one pool.";
 export const FILTER_LABEL = "Parts of speech filter";
 
@@ -47,9 +49,9 @@ export function questionPlaceholders(size: number, settings: Record<string, stri
 }
 
 /** The status bar's count, such as "2 pools. 24 sentences." */
-export function poolCounts(chosen: string[], size: number): string {
+export function poolCounts(chosen: string[], size: number, noun = "sentence"): string {
   const pools = `${chosen.length} ${chosen.length === 1 ? "pool" : "pools"}`;
-  return `${pools}. ${size} ${size === 1 ? "sentence" : "sentences"}.`;
+  return `${pools}. ${size} ${size === 1 ? noun : `${noun}s`}.`;
 }
 
 /** Why one filter name stops a save, or null. ``names`` is the whole filter, for the same-apart-from-case rule. */

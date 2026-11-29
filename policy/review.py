@@ -29,6 +29,7 @@ from policy.arithmetic import ARITHMETIC, OPERATIONS
 from policy.arithmetic_facts import attempt_runs, facts, no_questions
 from policy.attempt_trends import listed, no_attempts, overview, period_json, period_of, read_view, trend
 from policy.capitalisation_attempt import capitalisation_runs
+from policy.maths_attempt import maths_runs
 from policy.parts_of_speech import PARTS_OF_SPEECH
 from policy.parts_of_speech_report import Labels, PoolLookup, asks_of, confusions, no_sentences, offered_pools, parts_of_speech_runs
 from policy.parts_of_speech_report import read_choices as read_confusion_choices
@@ -420,6 +421,7 @@ def attempt_report(
         "reopened": _reopened(found),
         "arithmetic": attempt_runs(found, _event_time),
         "capitalisation": capitalisation_runs(found, _event_time),
+        "maths": maths_runs(found, _event_time),
         "parts_of_speech": parts_of_speech_runs(found, _event_time, root),
         "spelling": spelling_runs(found, _event_time),
         "answers": _answers(found.detail),

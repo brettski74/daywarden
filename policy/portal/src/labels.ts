@@ -47,6 +47,8 @@ export const LABELS: Record<string, string> = {
   bucket_length: "Bucket Length",
   host_retention: "Host Retention",
   request_retention: "Request Retention",
+  max_rules: "Max Rules",
+  answer_form: "Answer Form",
   extra: "Extra",
 };
 

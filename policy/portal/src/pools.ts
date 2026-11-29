@@ -25,6 +25,14 @@ export const CAPITALISATION_POOLS: PoolKind = {
   noun: "capitalisation pool",
 };
 
+/** Word problem pools (S050.7 builds their pages). A word problems task page links to them. */
+export const WORD_PROBLEM_POOLS: PoolKind = {
+  list: "/assets/word-problem-pools",
+  data: "/word-problem-pools",
+  title: "Word Problem Pools",
+  noun: "word problem pool",
+};
+
 /** The pool list page of parts of speech pools, under the router's /parent base. */
 export const POOLS = PARTS_POOLS.list;
 /** The parts of speech pools' data, under /parent/api. */

@@ -44,6 +44,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Red
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
+from policy import maths_page
 from policy.accounts import COOKIE_NAME, Accounts, Parent, cookie_value
 from policy.hierarchy import Policy
 from policy.recordings import LONGEST_TAKE_BYTES, TOO_LONG, RecordingError, Recordings, cut_settings, take_type
@@ -77,7 +78,7 @@ BUILT = "build/"
 # A sign-in body holds a username, a password of at most 200 characters, and the page to return to.
 _LONGEST_SIGN_IN = 4096
 # The Forgot password, Reset password, and Password help pages are no place to return to after a sign-in.
-_NOT_PAGES = frozenset({"api", "build", "login", "forgot", "reset", "password-help"})
+_NOT_PAGES = frozenset({"api", "build", "maths", "login", "forgot", "reset", "password-help"})
 CLOSED = "The parent portal is closed until a parent account is added."
 _SIGNED_OUT = "Sign in to see this."
 _HTTPS_ONLY = """<!DOCTYPE html>
@@ -820,6 +821,16 @@ def install_portal(
         if request.url.scheme != "https":
             return _https_only()
         return RedirectResponse(HOME, status_code=308)
+
+    @app.get("/parent/maths/{name:path}")
+    async def portal_maths(request: Request, name: str) -> Response:
+        # The maths library the child's pages use, served from the parent port so the portal draws maths with the same code (S050.6).
+        if request.url.scheme != "https":
+            return _https_only()
+        found = (maths_page.ASSET_DIR / name).resolve()
+        if maths_page.ASSET_DIR not in found.parents or not found.is_file() or found.suffix not in maths_page.PUBLIC_TYPES:
+            return PlainTextResponse("not found", status_code=404)
+        return FileResponse(found, media_type=maths_page.PUBLIC_TYPES[found.suffix], headers={"cache-control": "max-age=3600"})
 
     @app.get("/parent/{path:path}")
     async def portal_page(request: Request, path: str) -> Response:

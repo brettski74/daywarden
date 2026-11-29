@@ -38,6 +38,8 @@ ASSET_TAGS = (
 )
 
 _TYPES = {".css": "text/css", ".js": "text/javascript", ".woff2": "font/woff2", ".txt": "text/plain"}
+# What the parent portal may fetch of them (S050.6): the library, its styles, and its fonts.
+PUBLIC_TYPES = _TYPES
 
 _STYLE = """\
 body { font-family: system-ui, sans-serif; background: var(--page-bg); color: var(--text); margin: 0; padding: 1.5rem; }

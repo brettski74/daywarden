@@ -2730,6 +2730,15 @@ p.task-gone {
   font-weight: 600;
 }
 
+.run-outcome[data-outcome="form"] {
+  font-weight: 600;
+}
+
+.run-outcome[data-outcome="correct"][data-verdict="right"] {
+  color: var(--mark-right);
+  font-weight: 600;
+}
+
 /* A section that starts closed and opens from its heading. */
 .fold {
   margin-top: 1rem;
@@ -3614,4 +3623,88 @@ p.task-gone {
 
 .diff-text {
   width: 100%;
+}
+
+/* The maths task pages (S050.6): each pattern or rule with its example question and weight. */
+.maths-rows {
+  width: auto;
+}
+
+.maths-rows td {
+  vertical-align: middle;
+}
+
+.maths-use {
+  white-space: nowrap;
+}
+
+.maths-weight {
+  width: 4rem;
+}
+
+.maths-choice label {
+  display: block;
+  margin: 0.3rem 0;
+}
+
+.maths {
+  overflow-wrap: anywhere;
+}
+
+.maths-block {
+  font-size: 1.3rem;
+}
+
+/* A maths attempt's questions, each with its tries and a worked solution that opens beneath. */
+.maths-questions {
+  margin: 0.5rem 0 1rem;
+  padding-left: 1.5rem;
+}
+
+.maths-question {
+  margin: 0 0 1.4rem;
+}
+
+.maths-question-head,
+.maths-try-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  margin: 0.2rem 0;
+}
+
+.maths-try-head {
+  font-weight: 600;
+}
+
+.maths-tries {
+  margin: 0.3rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.maths-try {
+  margin: 0.5rem 0;
+  padding-left: 0.8rem;
+  border-left: 0.2rem solid var(--border);
+}
+
+.maths-variables,
+.maths-equations {
+  margin: 0.2rem 0;
+  padding-left: 1.2rem;
+}
+
+.maths-answer {
+  margin-right: 1.2rem;
+  white-space: nowrap;
+}
+
+.maths-hint {
+  margin: 0.2rem 0;
+  font-style: italic;
+}
+
+.maths-steps {
+  padding-left: 1.4rem;
 }

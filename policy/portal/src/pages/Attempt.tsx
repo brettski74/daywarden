@@ -3,6 +3,7 @@ import { Link, useLoaderData, type LoaderFunctionArgs } from "react-router";
 import { ApiError, api, pageOf } from "../api";
 import { formatClock, formatPoints, formatSeconds, type Figures } from "../attempts";
 import { Fold } from "../components/Fold";
+import { MathsAttempt, type MathsRuns } from "../components/MathsRuns";
 import { Fields, StoredValue, type Stored } from "../components/StoredValue";
 import { confusionWordLink } from "../confusions";
 import { factLink } from "../facts";
@@ -105,6 +106,7 @@ type AttemptReport = {
   reopened: { gave_up: string; came_back: string }[];
   arithmetic: { last: Run; expired: Run[]; practice: Walk[] } | null;
   capitalisation: { last: CapRun; expired: CapRun[] } | null;
+  maths: MathsRuns | null;
   parts_of_speech: { last: PosRun; expired: PosRun[] } | null;
   spelling: { last: SpellRun; earlier: SpellRun[] } | null;
   answers: Stored[] | null;
@@ -588,6 +590,7 @@ export function Attempt() {
           </dl>
           {attempt.arithmetic && <ArithmeticRuns runs={attempt.arithmetic} client={attempt.client} />}
           {attempt.capitalisation && <CapitalisationRuns runs={attempt.capitalisation} />}
+          {attempt.maths && <MathsAttempt runs={attempt.maths} />}
           {attempt.parts_of_speech && <PartsOfSpeechRuns runs={attempt.parts_of_speech} client={attempt.client} />}
           {attempt.spelling && <SpellingRuns runs={attempt.spelling} client={attempt.client} />}
           {attempt.reopened.length > 0 && (
@@ -618,7 +621,7 @@ export function Attempt() {
             </>
           )}
           {attempt.record !== null &&
-            (attempt.arithmetic || attempt.capitalisation || attempt.parts_of_speech || attempt.spelling ? (
+            (attempt.arithmetic || attempt.capitalisation || attempt.maths || attempt.parts_of_speech || attempt.spelling ? (
               <Fold title="Stored record">
                 <Fields value={attempt.record} />
               </Fold>

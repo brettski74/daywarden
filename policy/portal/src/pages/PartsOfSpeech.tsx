@@ -5,6 +5,7 @@ import { MultiSelect } from "../components/MultiSelect";
 import { label } from "../labels";
 import {
   CAPITALISATION_TIMEOUT,
+  WORD_PROBLEMS_TIMEOUT,
   DEFAULT_TIMEOUT,
   FILTER_LABEL,
   NO_HELP_POINTS,
@@ -18,7 +19,7 @@ import {
   sameList,
   type PosData,
 } from "../partsOfSpeech";
-import { CAPITALISATION_POOLS, PARTS_POOLS, poolPath } from "../pools";
+import { CAPITALISATION_POOLS, PARTS_POOLS, WORD_PROBLEM_POOLS, poolPath } from "../pools";
 
 export type { PosData };
 
@@ -33,6 +34,8 @@ type Props = {
   onSetting: (key: string, text: string) => void;
   onPools: (pools: string[]) => void;
   onFilter: (filter: string[]) => void;
+  /** A word problems task: its pools hold problems, and its timeout defaults to 3m (S050.6). */
+  problems?: boolean;
   /** A capitalisation task's help points on show, which are the file's until the parent changes them. */
   helpShown?: string[];
   onHelp?: (points: string[]) => void;
@@ -56,11 +59,12 @@ function SelectAll({ total, chosen, onAll, onNone }: { total: number; chosen: nu
   );
 }
 
-export function PartsOfSpeechAdmin({ data, settings, pools, filter, onSetting, onPools, onFilter, helpShown, onHelp }: Props) {
-  const capital = filter === null;
-  const kind = capital ? CAPITALISATION_POOLS : PARTS_POOLS;
+export function PartsOfSpeechAdmin({ data, settings, pools, filter, onSetting, onPools, onFilter, problems = false, helpShown, onHelp }: Props) {
+  const capital = filter === null && !problems;
+  const kind = problems ? WORD_PROBLEM_POOLS : capital ? CAPITALISATION_POOLS : PARTS_POOLS;
+  const noun = problems ? "problems" : "sentences";
   const options = poolOptions(data, pools);
-  const placeholders = { timeout: capital ? CAPITALISATION_TIMEOUT : DEFAULT_TIMEOUT, ...questionPlaceholders(runnableSize(data, pools), settings) } as Record<string, string>;
+  const placeholders = { timeout: problems ? WORD_PROBLEMS_TIMEOUT : capital ? CAPITALISATION_TIMEOUT : DEFAULT_TIMEOUT, ...questionPlaceholders(runnableSize(data, pools), settings) } as Record<string, string>;
   const toggle = (name: string) => onPools(options.filter((option) => (option === name ? !pools.includes(name) : pools.includes(option))));
   const move = (index: number, by: number) => {
     if (filter === null) return;
@@ -69,10 +73,10 @@ export function PartsOfSpeechAdmin({ data, settings, pools, filter, onSetting, o
     onFilter(next);
   };
   return (
-    <section className="parts-of-speech" aria-label={capital ? "Capitalisation" : "Parts of speech"}>
+    <section className="parts-of-speech" aria-label={problems ? "Word problems" : capital ? "Capitalisation" : "Parts of speech"}>
       <div className="task-common">
         <fieldset>
-          <legend>{capital ? "Capitalisation settings" : "Parts of speech settings"}</legend>
+          <legend>{problems ? "Word problems settings" : capital ? "Capitalisation settings" : "Parts of speech settings"}</legend>
           <div className="settings">
             {SETTINGS.map((key) => {
               const written = data.settings[key] ?? "";
@@ -94,7 +98,7 @@ export function PartsOfSpeechAdmin({ data, settings, pools, filter, onSetting, o
           </div>
         </fieldset>
         <fieldset>
-          <legend>Sentences</legend>
+          <legend>{problems ? "Problems" : "Sentences"}</legend>
           <MultiSelect
             label="Pools"
             options={options}
@@ -197,7 +201,7 @@ export function PartsOfSpeechAdmin({ data, settings, pools, filter, onSetting, o
       </fieldset>
       )}
       <p>
-        The sentences are in the pools this task names. Edit them under Asset Administration ›{" "}
+        The {noun} are in the pools this task names. Edit them under Asset Administration ›{" "}
         <Link to={kind.list}>{kind.title}</Link>.
       </p>
     </section>
