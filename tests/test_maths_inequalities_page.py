@@ -1,5 +1,6 @@
 """S050.4: the inequalities question screen, run in a headless browser against the real task page and quiz."""
 
+import re
 import json
 import random
 import sys
@@ -200,6 +201,34 @@ def test_an_inequality_question_has_one_unlabelled_field_no_add_solution_and_the
     assert page.locator("#toolbar button.extra").all_text_contents() == ["≤", "≥", "∞", "(", ")", "[", "]"]
     assert page.locator("#toolbar button[data-insert]").count() == 5  # the sandbox's buttons stay
     assert [item for item in problems if "page error" in item or item.startswith("http")] == []
+
+
+def test_every_toolbar_button_names_its_keys_and_typing_them_does_what_the_button_does(quiz):
+    page, site, _ = quiz({**BASE, "answer_form": "inequality"})
+    start(page)
+    field = "#answers math-field"
+    buttons = page.locator("#toolbar button")
+    assert buttons.count() == 12
+    for at in range(buttons.count()):
+        button = buttons.nth(at)
+        title = button.get_attribute("title")
+        found = re.fullmatch(r".+ \(type (.+)\)", title or "")
+        assert found, title
+        if found.group(1) in "()[]":
+            continue  # a bracket button adds the one bracket, where typing it may pair it up; both read the same
+        results = []
+        for use_button in (True, False):
+            # A power raises what is before the cursor, so it starts from an x. The rest start from an empty field.
+            page.eval_on_selector(field, "(box, start) => { box.value = start; }", "x" if found.group(1) == "^" else "")
+            page.click(field)
+            page.keyboard.press("End")
+            if use_button:
+                button.click()
+            else:
+                page.keyboard.type(found.group(1))
+            # An empty box is written \\placeholder{} after a button and as nothing after typing; both are empty.
+            results.append(page.eval_on_selector(field, "box => box.value").replace("\\placeholder{}", ""))
+        assert results[0] == results[1], (title, results)
 
 
 def test_an_interval_question_takes_an_interval_and_marks_it_right(quiz):

@@ -43,7 +43,7 @@ from policy.maths_equations import (
     step,
 )
 from policy.maths_marking import FORM, RIGHT, WRONG, Marked, _form_hint
-from policy.maths_quiz import Kind
+from policy.maths_quiz import Kind, Session
 from policy.quiz import is_whole
 
 INEQUALITIES = "inequalities"
@@ -349,9 +349,14 @@ def root(rng: random.Random, kind: str, letter: str) -> dict:
         radical = f"\\sqrt{{{n}}}" if index == 2 else f"\\sqrt[3]{{{n}}}"
         after = FLIP[op] if c < 0 else op
         note = f"Divide both sides by {c}" + (f". {REVERSES}" if c < 0 else "")
-        steps = [step(note, w(frac(coefficient(c, letter), str(c)), after, frac(radical, str(c))))]
+        # Every step shows the whole inequality as it stands after that step: the root is worked out in place
+        # first, as in 4 >= 2t for cbrt(64) >= 2t, and only then are both sides divided.
+        steps = []
         if reduced != radical:
-            steps.append(step("Write the root in simplest form", f"{radical}={reduced}"))
+            name = f"{'square' if index == 2 else 'cube'} root of {n}"
+            work = f"Work out the {name}" if kind != "root" else f"Write the {name} in simplest form"
+            steps.append(step(work, w(coefficient(c, letter), op, reduced)))
+        steps.append(step(note, w(frac(coefficient(c, letter), str(c)), after, frac(reduced, str(c)))))
         steps.append(step("Simplify", w(letter, after, end)))
         return {"latex": w(coefficient(c, letter), op, radical), "steps": steps, "bound": (after, end)}
 
@@ -731,4 +736,12 @@ def mark(question: Mapping, given: list[str]) -> Marked:
     return Marked(RIGHT)
 
 
-KIND = Kind(INEQUALITIES, LABEL, _BODY_KEYS, DEFAULT_TIMEOUT, parse_fields, generate, mark)
+class InequalitySession(Session):
+    """Issues inequality questions. The toolbar buttons are always today's, so a question saved before a change to
+    their tooltips still shows the current ones."""
+
+    def question_view(self, question: Mapping) -> dict:
+        return {**super().question_view(question), "tools": [dict(tool) for tool in TOOLS]}
+
+
+KIND = Kind(INEQUALITIES, LABEL, _BODY_KEYS, DEFAULT_TIMEOUT, parse_fields, generate, mark, session=InequalitySession)

@@ -68,18 +68,24 @@ def test_the_answer_is_exactly_the_questions_solution_and_every_step_keeps_it(na
             truth = _holds(draft["latex"], letter, point)
             assert truth == _holds(answer, letter, point), (draft["latex"], answer, point)
             for item in draft["steps"]:
+                # Every step shows the whole inequality as it stands after that step.
                 assert item["note"].strip()
                 line = item["latex"]
-                if "=" in line and "\\le" not in line and "\\ge" not in line and "<" not in line and ">" not in line:
-                    continue  # "write the root in simplest form": a fact about numbers, checked below
+                assert letter in line, (draft["latex"], item)
                 assert _holds(line, letter, point) == truth, (draft["latex"], line, point)
-        for item in draft["steps"]:
-            if "<" not in item["latex"] and ">" not in item["latex"] and "\\le" not in item["latex"] and "\\ge" not in item["latex"]:
-                [fact] = maths.parse(item["latex"])
-                assert maths.value_of(fact[2]) - maths.value_of(fact[3]) == 0, item
         # Both ways of writing the answer are marked right, and the interval agrees with the inequality.
         question = {"ask": "both", "variable": letter, "form": "exact", "answers": [answer, interval]}
         assert mark(question, [answer, interval]).kind == "right", (draft["latex"], answer, interval)
+
+
+def test_a_root_is_worked_out_in_the_inequality_before_both_sides_are_divided():
+    rng = random.Random(2)
+    fields = KIND.parse_fields({"patterns": ["root"], "solutions": ["integer"]})
+    made = next(q for q in (maths_inequalities.generate(fields, rng) for _ in range(200)) if q["latex"].startswith("\\sqrt[3]{64}"))
+    first, second, third = made["steps"][:3]
+    assert first["note"] == "Work out the cube root of 64" and first["latex"].startswith("4")
+    assert second["note"].startswith("Divide both sides by") and second["latex"].startswith("\\frac{4}")
+    assert third["note"] == "Simplify"
 
 
 def test_the_end_points_have_the_kind_the_task_asks_for():
