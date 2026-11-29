@@ -61,3 +61,6 @@ A named amount in a **Word problem**, such as "Zoe's coins", that a child's vari
 
 **Distractor**:
 A **Quantity** the problem determines but does not need or ask for, offered so the choice of quantities does not give the method away.
+
+**Interval notation**:
+An inequality's answer written as its two end points between brackets, such as [−1, ∞) or (26/5, 18]. A square bracket includes the end point, a round one does not, and ∞ always takes a round one.

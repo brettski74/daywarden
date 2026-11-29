@@ -135,6 +135,8 @@ def respond_api(
                 "prompt": question["prompt"],
                 "letter": question["letter"],
                 "single": bool(question.get("single")),
+                "fields": question.get("fields"),
+                "tools": question.get("tools"),
                 "try": len(tries) + 1,
                 "allowed_ms": question["allowed_ms"],
                 "left_ms": session.left_ms(question, now),
@@ -249,6 +251,7 @@ main > section { margin-block: auto; }
 #answers { display: flex; flex-direction: column; gap: 0.5rem; align-items: stretch; width: min(100%, 36rem); }
 .answer-row { display: flex; align-items: center; gap: 0.6rem; }
 .answer-row .label { font-size: 2rem; color: var(--strong-text); min-width: 3.5rem; text-align: right; }
+.answer-row .label:empty { display: none; }
 .answer-row math-field { flex: 1; font-size: 2rem; padding: 0.2rem 0.6rem; border: 2px solid var(--field-border); border-radius: 6px; background: var(--surface); min-width: 0; }
 .answer-row math-field:focus-within { border-color: var(--accent); }
 .answer-row math-field::part(virtual-keyboard-toggle), .answer-row math-field::part(menu-toggle) { display: none; }
@@ -331,12 +334,14 @@ _SCRIPT = r"""
         return now;
       });
 
-  function addField(value) {
+  function addField(value, name) {
     const row = document.createElement("div");
     row.className = "answer-row";
     const label = document.createElement("span");
     label.className = "label";
-    if (current.letter) mathsField.render(label, current.letter + "=");
+    // A question with its own fields names each one in words. Otherwise the field is "x =", unless it has no letter.
+    if (name !== undefined) label.textContent = name;
+    else if (current.letter) mathsField.render(label, current.letter + "=");
     const field = document.createElement("math-field");
     field.addEventListener("focusin", () => { active = field; });
     field.addEventListener("keydown", (event) => {
@@ -345,7 +350,7 @@ _SCRIPT = r"""
       if (event.key === "Tab" && event.defaultPrevented) event.stopPropagation();
     });
     row.append(label, field);
-    if (fields.length > 0) {
+    if (fields.length > 0 && name === undefined) {
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "remove";
@@ -383,11 +388,29 @@ _SCRIPT = r"""
     answersBox.textContent = "";
     fields = [];
     active = null;
-    addButton.hidden = !!question.single;
     const given = question.answers && question.answers.length ? question.answers : [""];
-    given.forEach((value) => addField(value));
+    addButton.hidden = Boolean(question.single || question.fields);
+    if (question.fields) question.fields.forEach((name, at) => addField(given[at] || "", name));
+    else given.forEach((value) => addField(value));
+    setTools(question.tools || []);
     solutionBox.hidden = true;
     showButton.hidden = true;
+  }
+
+  // A question may bring extra toolbar buttons of its own, such as the inequality signs.
+  function setTools(tools) {
+    for (const button of toolbar.querySelectorAll(".extra")) button.remove();
+    for (const tool of tools) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "extra";
+      button.textContent = tool.label;
+      button.title = tool.title;
+      button.setAttribute("aria-label", tool.title);
+      button.dataset.text = tool.text;
+      button.dataset.typed = tool.typed ? "1" : "";
+      toolbar.append(button);
+    }
   }
 
   function lock(on) {
@@ -406,11 +429,16 @@ _SCRIPT = r"""
     if ((phase === "reveal" || phase === "feedback") && !nextButton.disabled) nextButton.focus();
   }
 
-  function insert(name) {
+  function insert(button) {
     if (phase !== "asking") return;
     const field = active && fields.includes(active) ? active : fields[fields.length - 1];
     if (!field) return;
-    field.executeCommand(["insert", mathsField.TEMPLATES[name], { format: "latex", selectionMode: "placeholder" }]);
+    if (button.dataset.text) {
+      const text = button.dataset.text;
+      field.executeCommand(button.dataset.typed ? ["typedText", text] : ["insert", text, { format: "latex" }]);
+    } else {
+      field.executeCommand(["insert", mathsField.TEMPLATES[button.dataset.insert], { format: "latex", selectionMode: "placeholder" }]);
+    }
     field.focus();
   }
 
@@ -418,8 +446,8 @@ _SCRIPT = r"""
     if (event.target.closest("button")) event.preventDefault();
   });
   toolbar.addEventListener("click", (event) => {
-    const button = event.target.closest("button[data-insert]");
-    if (button) insert(button.dataset.insert);
+    const button = event.target.closest("button[data-insert], button[data-text]");
+    if (button) insert(button);
   });
   for (const button of toolbar.querySelectorAll("button")) {
     const art = button.querySelector("span");

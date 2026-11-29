@@ -623,6 +623,23 @@ tasks:
 
 Number bases are 2, 3, 5, 10, and -2, and letter bases are a, b, x, and y. A question uses one kind of base. Every exponent is a whole number from 0 to 20, with no negative exponents. The question is asked in `exponent` form with one answer field and no Add solution button. Powers of numbers stay powers (2⁷, not 128), and a coefficient that comes from multiplying coefficients is worked out (6a⁵b²). A power of a power is also used inside a power of a product or quotient, and the worked solution names every law it uses. The load fails, naming the task and the field, for an unknown rule or base, a weight that is not a positive whole number, a rule listed twice, or `max_rules` outside 1 to 3.
 
+### Inequalities tasks
+
+An `inequalities` task generates inequalities to solve, with the same body fields, defaults, timer, tries, and points as equations. `patterns` are `one_step` (level 0.5), `negative_coefficient`, `brackets`, `root` (level 1), and `compound` (level 1.5), each with an optional `weight`. `solutions` are `integer`, `fraction`, and `root` and describe the end points (`compound` gives integer and fraction, `one_step`, `negative_coefficient` and `brackets` the same, `root` all three). `answer_form` is `inequality`, `interval`, `both` (the default, two labelled fields that must both be right), or `mixed` (one of the first two, at random, for each question).
+
+```yaml
+tasks:
+  inequalities:
+    Inequalities:
+      groups: [older]
+      body:
+        patterns: [brackets, negative_coefficient, compound]
+        solutions: [integer, fraction]
+        answer_form: mixed
+```
+
+The answer is read as bounds on the letter, so `-1 <= x` is `x >= -1` and `26/5 < x <= 18` is two bounds. A wrong try gets one hint for the first thing wrong: "Check the end point.", "Check which way the inequality points.", or "Check whether the end point is included.", and `[-1, ∞]` says "∞ always takes a round bracket." An answer in the wrong shape (an interval with no brackets, an interval in the inequality field) is refused and is not a try. The worked solution shows a sign reversal and ends with the answer in both forms. A question stores `ask` (what was asked), `variable` (its letter), `fields` (the labels of the answer fields), and `tools` (the extra toolbar buttons), and its `letter` is null because the fields have no `x =` label.
+
 ### Spelling tasks
 
 A `spelling` task plays a recorded word, and he types it into a large box. The words are audio files the parent puts in directories under the household data directory. On the host that is `DAYWARDEN_DATA_DIR` in `.env`, `$HOME/daywarden` by default. It is mounted into the `decisions` container at `/var/lib/daywarden/data`, writable so that the parent portal's task page can move and retire words and write recordings made in the browser. Recordings waiting for the parent to keep them are in the hidden `.recordings` directory there, and are removed after a day. Spelling words being set up on the portal, with the setup's mode and directories, their sentence text, and the clips kept for them, are in the hidden `.weeks/<task name>` directory until the parent applies or cancels them. Everything the service moves or creates there keeps the host user as its owner. The `observations` container does not mount it, so it checks the spelling fields but not the recordings. `make up` creates it when it is missing. A plain `docker compose up` refuses to start without it rather than creating it owned by root. Every field is optional.

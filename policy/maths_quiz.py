@@ -19,6 +19,10 @@ generating anything. ``Kind.generate`` returns a mapping with:
 ``steps``     the worked solution: a list of ``{"note": text, "latex": maths}``.
 ``level``     the time multiplier. The time allowed is ``level`` times the task's ``timeout``.
 ``pattern``   the name of the pattern that made it.
+``fields``    optional: a label for each answer field. The page then shows exactly those fields, with no
+              Add solution button, and the question's ``letter`` is not used.
+``tools``     optional: extra toolbar buttons, each ``{label, text, typed, title}``. ``typed`` buttons are
+              pressed like keys, the others insert their LaTeX.
 
 Tries and points: three tries are worth 1, 0.5 and 0.25 points. A try is one submit of the whole set
 of answers. A wrong value on the third try or later ends the question with 0 points. A right value in
@@ -56,7 +60,9 @@ class Kind:
 
     ``parse_fields`` checks the body's own fields and returns them in the form a run stores. It
     raises ``ValueError`` naming the field. Parsing what it returned gives the same fields back.
-    ``generate`` takes those fields and a random generator and returns the question.
+    ``generate`` takes those fields and a random generator and returns the question. A type whose
+    answer is not a set of values (inequalities and intervals) gives ``mark``, which takes the stored
+    question and the contents of the answer fields and returns a ``maths_marking.Marked``.
     """
 
     type: str
@@ -65,6 +71,7 @@ class Kind:
     default_timeout: str
     parse_fields: Callable[[Mapping], dict]
     generate: Callable[[Mapping, random.Random], dict]
+    mark: Callable[[Mapping, list[str]], maths_marking.Marked] | None = None
 
 
 @dataclass(frozen=True)
@@ -203,6 +210,8 @@ class Session(parts_of_speech.Session):
     def mark(self, question: Mapping, fields: list[str]) -> maths_marking.Marked:
         """Mark the contents of the answer fields. Raises ``ValueError`` when one cannot be read, which refuses the try."""
         try:
+            if self.kind.mark is not None:
+                return self.kind.mark(question, fields)
             return maths_marking.mark_answers(question["form"], question["answers"], fields, question.get("letter"))
         except maths.MathError as problem:
             raise ValueError(str(problem)) from None
