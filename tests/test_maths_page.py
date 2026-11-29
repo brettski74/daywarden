@@ -80,6 +80,9 @@ def test_typing_shortcuts_make_fractions_roots_powers_and_relations(browser_page
     assert typed("x<=3") == "x\\le3"
     assert typed("cbrt").startswith("\\sqrt[3]")
     assert typed("x+-2") == "x\\pm2"
+    assert typed("x>inf") == "x>\\infty"
+    assert typed("x<infty") == "x<\\infty"
+    assert typed("in") == "in"  # two letters, never the set membership sign
 
 
 def test_an_exponent_of_several_digits_stays_in_the_exponent_until_the_cursor_leaves(browser_page):

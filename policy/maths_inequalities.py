@@ -75,7 +75,7 @@ HINT_INCLUDED = "Check whether the end point is included."
 TOOLS = (
     {"label": "≤", "text": "\\le", "typed": False, "title": "less than or equal to", "keys": "<="},
     {"label": "≥", "text": "\\ge", "typed": False, "title": "greater than or equal to", "keys": ">="},
-    {"label": "∞", "text": "\\infty", "typed": False, "title": "infinity", "keys": "infty"},
+    {"label": "∞", "text": "\\infty", "typed": False, "title": "infinity", "keys": "inf"},
     {"label": "(", "text": "(", "typed": True, "title": "round bracket, open", "keys": "("},
     {"label": ")", "text": ")", "typed": True, "title": "round bracket, close", "keys": ")"},
     {"label": "[", "text": "[", "typed": True, "title": "square bracket, open", "keys": "["},

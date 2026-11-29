@@ -21,6 +21,14 @@
   MathLive.MathfieldElement.fontsDirectory = ASSETS + "fonts";
   MathLive.MathfieldElement.soundsDirectory = null;
 
+  // MathLive's own typing shortcuts, changed for these pages: "inf" types infinity, and "in" no longer types the
+  // set membership sign, which no maths task here uses. A later page that needs it can put it back.
+  function shortcuts(defaults) {
+    const changed = { ...defaults, inf: "\\infty" };
+    delete changed.in;
+    return changed;
+  }
+
   function render(element, latex) {
     element.innerHTML = MathLive.convertLatexToMarkup(latex);
   }
@@ -33,6 +41,7 @@
     // An exponent of more than one digit, such as x^12, stays in the exponent until an arrow key or the mouse
     // moves the cursor out. MathLive would otherwise leave the exponent after its first digit.
     field.smartSuperscript = false;
+    field.inlineShortcuts = shortcuts(field.inlineShortcuts);
     field.setAttribute("aria-label", "Your answer");
     if (toolbar) {
       toolbar.addEventListener("mousedown", (event) => {
@@ -48,5 +57,5 @@
     }
   }
 
-  window.mathsField = { TEMPLATES, render, attach };
+  window.mathsField = { TEMPLATES, render, attach, shortcuts };
 })();

@@ -6,6 +6,7 @@ type Field = HTMLElement & {
   mathVirtualKeyboardPolicy?: string;
   menuItems?: unknown[];
   smartSuperscript?: boolean;
+  inlineShortcuts?: Record<string, unknown>;
 };
 
 type Props = {
@@ -49,6 +50,10 @@ export function MathField({ value, onChange, label, invalid, changed, focusKey }
     box.menuItems = [];
     // A many-digit exponent stays in the exponent until an arrow key or the mouse moves out.
     box.smartSuperscript = false;
+    // "inf" types infinity and "in" types two letters, not the set membership sign, as on the child's pages.
+    const shortcuts: Record<string, unknown> = { ...(box.inlineShortcuts ?? {}), inf: "\\infty" };
+    delete shortcuts.in;
+    box.inlineShortcuts = shortcuts;
     if (box.value !== value) box.value = value;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
