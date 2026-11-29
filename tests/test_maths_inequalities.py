@@ -215,6 +215,9 @@ def test_intervals_are_marked_right(expected, given):
         ("\\frac{26}{5}<x\\le 18", "\\frac{25}{5}<x\\le 18", "Check the end point."),
         ("\\frac{26}{5}<x\\le 18", "x\\le 18", "Check the end point."),
         ("x\\ge -1", "x^2\\ge -1", "Check the end point."),
+        # Right end points with the wrong letter: the hint is about the letter.
+        ("x\\ge -1", "y\\ge -1", "Check the letter. The question uses x."),
+        ("\\frac{26}{5}<x\\le 18", "\\frac{26}{5}<t\\le 18", "Check the letter. The question uses x."),
     ],
 )
 def test_a_wrong_inequality_gets_one_hint_for_the_first_thing_wrong(expected, given, hint):

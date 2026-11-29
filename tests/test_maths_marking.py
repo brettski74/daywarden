@@ -68,6 +68,12 @@ def test_a_decimal_is_right_with_the_stated_places_within_half_a_unit():
     assert mark(["\\frac{1000}{49}"], ["20.42"], "decimal:2").kind == "wrong"
 
 
+def test_an_answer_for_another_letter_says_to_check_the_letter():
+    assert mark(["6"], ["y=6"], letter="x").hint == "Check the letter. The question uses x."
+    assert mark(["6", "-16"], ["x=6", "t=-16"], letter="x").hint == "Check the letter. The question uses x."
+    assert mark(["6"], ["x=7"], letter="x").hint == "Not right yet."
+
+
 def test_an_expression_in_other_letters_is_marked_by_value():
     assert mark(["-\\frac{a}{2}"], ["\\frac{-a}{2}"], letter="x").kind == "right"
     assert mark(["-\\frac{a}{2}"], ["x=-\\frac{a}{2}"], letter="x").kind == "right"

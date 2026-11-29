@@ -42,7 +42,7 @@ from policy.maths_equations import (
     simplified_root,
     step,
 )
-from policy.maths_marking import FORM, RIGHT, WRONG, Marked, _form_hint
+from policy.maths_marking import FORM, RIGHT, WRONG, Marked, _form_hint, hint_letter
 from policy.maths_quiz import Kind, Session
 from policy.quiz import is_whole
 
@@ -667,6 +667,9 @@ def mark_inequality(expected: str, text: str, letter: str, form: str) -> Marked:
     if maths._interval(maths.tokenise(text)) is not None:
         raise MathError(NEED_INEQUALITY)
     given = _chain_nodes(text)
+    if letter not in {value for kind, value in maths.tokenise(text) if kind == "sym"}:
+        # Written with another letter, the end points may all be right, so the hint is about the letter.
+        return Marked(WRONG, hint_letter(letter))
     want_bounds = [_relation_bound(node, letter) for node in wanted]
     have_bounds = [_relation_bound(node, letter) for node in given]
     if None in want_bounds:

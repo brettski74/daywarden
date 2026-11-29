@@ -37,6 +37,11 @@ class Marked:
     hint: str = ""
 
 
+def hint_letter(letter: str) -> str:
+    """The hint for an answer written with a letter the question does not use, as in y = 6 for x."""
+    return f"Check the letter. The question uses {letter}."
+
+
 def read_answers(given: list[str], letter: str | None = None) -> list:
     """Return the nodes of the answers in ``given``, leaving out empty fields.
 
@@ -83,6 +88,11 @@ def mark_answers(form: str, expected: list[str], given: list[str], letter: str |
     got = read_answers(given, letter)
     if not got:
         raise MathError("there is no answer to mark")
+    if letter is not None and any(
+        item[0] == "rel" and item[1] == "=" and item[2][0] == "sym" and item[2] != ("sym", letter) for item in got
+    ):
+        # y = 6 in the x = field: the hint is about the letter, not the value.
+        return Marked(WRONG, hint_letter(letter))
     verdicts = [[_verdict(want, have, form) for have in got] for want in wanted]
     taken: dict[int, int] = {}  # given index -> expected index
     kinds: dict[int, str] = {}
