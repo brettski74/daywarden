@@ -2,6 +2,8 @@
 
 The portal's own Vitest tests run in jsdom, where a maths box is a stand-in. This drives the built portal on the
 parent port, over HTTPS with a throwaway certificate, so what it shows of the maths library is the real thing.
+The same build also shows whether the portal's stylesheet as a whole reaches the page: the theme's role properties
+are set on the sign-in page and the editor's maths boxes are drawn with their borders.
 """
 
 import datetime
@@ -145,6 +147,35 @@ def editor(chromium, service):
     page.wait_for_selector("math-field")
     yield page, service, outside, errors
     context.close()
+
+
+# What a style shows: an element's background, border style and background image. A role property that the theme
+# does not define makes the declaration that uses it invalid, so the element falls back to no background and no border.
+LOOK = """(selector) => {
+  const style = getComputedStyle(document.querySelector(selector));
+  return {background: style.backgroundColor, border: style.borderTopStyle, image: style.backgroundImage};
+}"""
+NO_BACKGROUND = "rgba(0, 0, 0, 0)"
+
+
+def test_the_sign_in_page_is_drawn_with_the_themes_colours_borders_and_logo(chromium, service):
+    context = chromium.new_context(ignore_https_errors=True)
+    page = context.new_page()
+    page.goto(f"{service['base']}/parent/login")
+    page.get_by_label("Username").wait_for()
+    assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--content-bg').trim()") != ""
+    assert page.evaluate(LOOK, ".signin")["background"] != NO_BACKGROUND
+    panel = page.evaluate(LOOK, ".signin-panel")
+    assert panel["background"] != NO_BACKGROUND and panel["border"] == "solid"
+    assert "logo" in page.evaluate(LOOK, ".signin-logo")["image"]
+    assert page.evaluate(LOOK, ".signin-form input")["border"] == "solid"
+    context.close()
+
+
+def test_the_editors_maths_boxes_have_the_input_border_and_background(editor):
+    page, _service, _outside, _errors = editor
+    box = page.evaluate(LOOK, "math-field")
+    assert box["border"] == "solid" and box["background"] != NO_BACKGROUND
 
 
 def _boxes_are_drawn(page) -> bool:
