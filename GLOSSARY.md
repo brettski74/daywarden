@@ -33,6 +33,16 @@ One part of speech's explanation in **Help**: what it is, the kinds of word it c
 **Try it**:
 The short sentences at the end of a **Lesson** where the child marks every word of that part of speech and is told straight away why each is right or wrong.
 
+### Sentence types
+
+**Sentence type**:
+What a sentence does: a declarative sentence tells, an interrogative sentence asks, an exclamatory sentence shows strong feeling, and an imperative sentence gives a command or makes a request.
+_Avoid_: Sentence kind, sentence classification
+
+**Sentence type pool**:
+A named set of sentences, each with its **Sentence type** and end mark, that sentence type tasks draw from.
+_Avoid_: Sentence pool, which is a parts of speech pool
+
 ### Maths
 
 **Answer form**:
