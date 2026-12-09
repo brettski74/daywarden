@@ -1,0 +1,48 @@
+name: Grade 3 sentence types
+level_of_difficulty: 1
+sentences:
+  declarative:
+    - The bus is late today.
+    - My cat sleeps in the sun.
+    - We went skating on Saturday.
+    - Grandma baked a pie for dinner.
+    - The leaves turn red in the fall.
+    - Our class has a pet hamster.
+    - I read a book about dinosaurs.
+    - The pond freezes in January.
+    - Dad drove us to the library.
+    - There are twelve eggs in the carton.
+  interrogative:
+    - Where did you put my mitten?
+    - Can you help me?
+    - Do you like pancakes?
+    - Who is sitting beside you?
+    - What time does the game start?
+    - Why is the sky grey today?
+    - How many apples are in the basket?
+    - Is it your turn to feed the fish?
+    - When will the snow melt?
+    - Are we going to the park after school?
+  exclamatory:
+    - What a huge snowman that is!
+    - How fast you skated!
+    - Wow, we won the game!
+    - Oh no, I dropped my ice cream!
+    - What a beautiful rainbow that is!
+    - How loud that thunder was!
+    - Wow, that fireworks show was amazing!
+    - Oh no, the roof is leaking!
+    - What a lovely surprise this is!
+    - How brave you were on the high slide!
+  imperative:
+    - Please close the door.
+    - Put on your boots.
+    - sentence: Watch out for the puck!
+      level_of_difficulty: 1.5
+    - Hang your coat on the hook.
+    - Please pass the salt.
+    - Stop that right now!
+    - Wash your hands before lunch.
+    - Look both ways before you cross the street.
+    - Bring your library book on Monday.
+    - Come inside this minute!

@@ -3,10 +3,12 @@
 import hashlib
 import json
 import os
+import select
 import signal
 import sqlite3
 import subprocess
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -422,6 +424,8 @@ def test_the_prompt_restores_echo_when_a_signal_ends_it(tmp_path, database):
         process = subprocess.Popen(
             [sys.executable, "-m", "policy.accounts", "update", "--password", "ada"],
             stdin=secondary, stdout=secondary, stderr=secondary, env=env, cwd=ROOT, start_new_session=True,
+            # A shell runs a background job with SIGINT ignored, and a child keeps that. Ctrl+C must work as at a terminal.
+            preexec_fn=lambda: [signal.signal(each, signal.SIG_DFL) for each in (signal.SIGINT, signal.SIGQUIT)],
         )
         os.close(secondary)
         seen = b""
@@ -429,9 +433,19 @@ def test_the_prompt_restores_echo_when_a_signal_ends_it(tmp_path, database):
             seen += os.read(primary, 1024)
         assert not termios.tcgetattr(primary)[3] & termios.ECHO
         process.send_signal(signum)
+        # Read what the command prints while it ends, so a full terminal buffer or a slow
+        # exit under load cannot be what holds it up. Fail with the signal that did not end it.
+        output = b""
+        deadline = time.monotonic() + 60
+        while process.poll() is None:
+            assert time.monotonic() < deadline, f"{signum.name} did not end the prompt"
+            if select.select([primary], [], [], 0.2)[0]:
+                try:
+                    output += os.read(primary, 1024)
+                except OSError:
+                    break
         assert process.wait(timeout=10) == 130
         assert termios.tcgetattr(primary)[3] & termios.ECHO
-        output = b""
         try:
             while True:
                 output += os.read(primary, 1024)

@@ -394,7 +394,7 @@ def test_an_approved_agent_initializes_and_lists_its_tools(service):
     assert json.loads(body)["result"]["serverInfo"]["name"] == "daywarden"
     assert tool_names(service, tokens["access_token"]) == [
         "list_tasks", "get_task", "list_attempts", "get_task_trend", "get_arithmetic_facts", "get_maths_patterns", "get_spelling_words",
-        "get_parts_of_speech_confusions", "get_attempt", "get_usage", "list_requests", "preview_maths_task",
+        "get_parts_of_speech_confusions", "get_sentence_type_confusions", "get_attempt", "get_usage", "list_requests", "preview_maths_task",
     ]
     assert [entry["outcome"] for entry in activity(service, cookie)] == ["approved"]
 
@@ -845,6 +845,49 @@ def test_get_parts_of_speech_confusions_gives_the_confusions_page_and_a_named_pa
     ]}]
     attempt = tool_answer(service, tokens["access_token"], "get_attempt", {"id": named["word"][0]["sentences"][0]["attempt"]})
     assert attempt["parts_of_speech"]["last"]["right_on_try"] == [0, 1, 0]
+
+
+def test_get_sentence_type_confusions_counts_every_try_that_chose_a_type(service):
+    from policy.tasks import AttemptStore, TaskKey
+
+    now = datetime(2026, 11, 17, 18, 0, tzinfo=ZONE)
+    at(service, now)
+
+    def question(run, sentence, kind, choices, outcome):
+        tries = [{"choice": choice, "expired": choice is None, "received_ms": 3000 * number} for number, choice in enumerate(choices, 1)]
+        return {"run": run, "sentence": sentence, "type": kind, "tries": tries, "outcome": outcome, "points": 0, "allowed_ms": 30_000}
+
+    questions = [
+        question(1, "Put on your boots.", "imperative", ["exclamatory", "imperative"], "correct"),
+        # Run 1 expired, and its tries still count.
+        question(1, "Where is my hat?", "interrogative", ["interrogative"], "correct"),
+        question(2, "What a big dog!", "exclamatory", ["declarative", None], "timeout"),
+        # A sentence that timed out with no try counts nothing.
+        question(2, "We went skating.", "declarative", [], "timeout"),
+    ]
+    detail = {"runs": [{"run": 1, "expired": "2026-11-16T18:30:00"}, {"run": 2}], "questions": questions, "settings": {"pools": []}}
+    with AttemptStore(service.state.database) as store:
+        started = now - timedelta(days=1)
+        store.record("younger", TaskKey("sentence_types", "types"), "abandoned", started, started_at=started, detail=detail)
+    cookie = sign_in(service)
+    _client, tokens = connect(service, cookie)
+    found = tool_answer(service, tokens["access_token"], "get_sentence_type_confusions", {"client": "younger", "period": "past_week"})
+    _status, body, _headers = call(service, "GET", "/parent/api/attempts/sentence-types", query="client=younger&range=past-week", cookie=cookie)
+    page = json.loads(body)["confusions"]
+    assert found["confusions"]["rows"] == page["rows"]
+    grid = {row["part"]: (row["cells"], row["right"]) for row in page["rows"]}
+    assert [column["part"] for column in page["columns"]] == ["declarative", "interrogative", "exclamatory", "imperative"]
+    assert grid == {"interrogative": ([0, 1, 0, 0], 100), "exclamatory": ([1, 0, 0, 0], 0), "imperative": ([0, 0, 1, 1], 50)}
+    assert "asks" not in found["confusions"] and found["pair"] is None
+    second = tool_answer(service, tokens["access_token"], "get_sentence_type_confusions", {"client": "younger", "period": "past_week", "try": [2]})
+    assert {row["part"]: row["placements"] for row in second["confusions"]["rows"]} == {"imperative": 1}
+    named = tool_answer(
+        service, tokens["access_token"], "get_sentence_type_confusions",
+        {"client": "younger", "period": "past_week", "belongs": "imperative", "put": "exclamatory"},
+    )
+    assert [(each["try"], each["sentence"]) for each in named["pair"]["choices"]] == [(1, "Put on your boots.")]
+    attempt = tool_answer(service, tokens["access_token"], "get_attempt", {"id": named["pair"]["choices"][0]["attempt"]})
+    assert [each["text"] for each in attempt["sentence_types"]["last"]["sentences"]] == ["What a big dog!", "We went skating."]
 
 
 def test_a_custom_period_is_from_and_to(service):

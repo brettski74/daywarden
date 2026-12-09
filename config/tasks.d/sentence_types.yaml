@@ -1,0 +1,6 @@
+tasks:
+  sentence_types:
+    Sentence Types:
+      groups: [younger, default]
+      body:
+        pools: ["Grade 3 sentence types"]

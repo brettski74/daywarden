@@ -31,8 +31,18 @@ from policy.tasks import TaskKey
 POOLS_DIR = "parts_of_speech_pools"
 CAPITALISATION_DIR = "capitalisation_pools"
 WORD_PROBLEMS_DIR = "word_problem_pools"
+SENTENCE_TYPES_DIR = "sentence_type_pools"
+# The sentence types a sentence type pool's ``sentences`` mapping may name, in the order tasks and pages list them.
+SENTENCE_KINDS = ("declarative", "interrogative", "exclamatory", "imperative")
+# Folders whose pools list their sentences by type, as a mapping of type to list, in place of one list.
+TYPED = frozenset({SENTENCE_TYPES_DIR})
 # What each pool folder calls its pools, and the key that lists a pool's items.
-_LABELS = {POOLS_DIR: "parts of speech", CAPITALISATION_DIR: "capitalisation", WORD_PROBLEMS_DIR: "word problem"}
+_LABELS = {
+    POOLS_DIR: "parts of speech",
+    CAPITALISATION_DIR: "capitalisation",
+    WORD_PROBLEMS_DIR: "word problem",
+    SENTENCE_TYPES_DIR: "sentence type",
+}
 _ITEMS = {WORD_PROBLEMS_DIR: "problems"}
 DEFAULT_DIFFICULTY = 1.0
 MIN_DIFFICULTY = 0.5
@@ -163,8 +173,33 @@ def peek_name(path: Path) -> str:
     return name.strip()
 
 
-def load_pool(path: Path, items: str = "sentences") -> Pool:
-    """Load and check one pool file. ``items`` is the key that lists its sentences, or problems."""
+def typed_items(listed: object, where: str, fields: Collector) -> list[tuple[str, object]]:
+    """Return a typed pool's sentences as ``(type, sentence)`` pairs, types in the order of ``SENTENCE_KINDS``.
+
+    The problems found are added to ``fields``.
+    """
+    if not isinstance(listed, Mapping) or not listed:
+        fields.add(f"{where}: sentences: must map one or more of {', '.join(SENTENCE_KINDS)} to a list of sentences")
+        return []
+    for kind in sorted((key for key in listed if key not in SENTENCE_KINDS), key=str):
+        fields.add(f"{where}: sentences: {kind!r} is not a sentence type. Use {', '.join(SENTENCE_KINDS)}")
+    found: list[tuple[str, object]] = []
+    for kind in SENTENCE_KINDS:
+        if kind not in listed:
+            continue
+        sentences = listed[kind]
+        if not isinstance(sentences, list) or not sentences:
+            fields.add(f"{where}: sentences: {kind}: must be a list of one or more sentences")
+            continue
+        found.extend((kind, item) for item in sentences)
+    return found
+
+
+def load_pool(path: Path, items: str = "sentences", typed: bool = False) -> Pool:
+    """Load and check one pool file. ``items`` is the key that lists its sentences, or problems.
+
+    A ``typed`` pool lists them by sentence type, and its sentences are ``(type, sentence)`` pairs.
+    """
     try:
         text = read_text(path)
     except (OSError, UnicodeDecodeError) as error:
@@ -192,6 +227,8 @@ def load_pool(path: Path, items: str = "sentences") -> Pool:
     listed = data.get(items)
     if items not in data:
         fields.add(f"{path}: {items}: required; list one or more {items}")
+    elif typed:
+        listed = typed_items(listed, f"{path}: pool {name!r}" if name else str(path), fields)
     elif not isinstance(listed, list) or not listed:
         fields.add(f"{path}: {items}: must be a list of one or more {items}")
     fields.finish()
@@ -209,7 +246,7 @@ def load_named(names: Sequence[str], root: Path | None = None, folder: str = POO
         path = by_name.get(name)
         if path is None:
             continue
-        found[name] = load_pool(path, items_key(folder))
+        found[name] = load_pool(path, items_key(folder), folder in TYPED)
     return found
 
 

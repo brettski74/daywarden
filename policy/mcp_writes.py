@@ -33,10 +33,12 @@ from policy.mcp_tools import (
     _key_target,
     _capitalisation_pools,
     _pools,
+    _sentence_type_pools,
     _tasks,
     _text,
     get_capitalisation_pool,
     get_sentence_pool,
+    get_sentence_type_pool,
     get_task,
 )
 from policy.capitalisation import CAPITALISATION, has_capital
@@ -46,7 +48,8 @@ from policy.number_lists_admin import ARITHMETIC_SETTINGS, ARITHMETIC_TABLES, SK
 from policy.parts_of_speech import PARTS_OF_SPEECH, entry_positions, split_words
 from policy.parts_of_speech_admin import LEVEL, pool_list
 from policy.parts_of_speech_admin import SETTINGS as PARTS_OF_SPEECH_SETTINGS
-from policy.sentence_pools import CAPITALISATION_DIR, POOLS_DIR, WORD_PROBLEMS_DIR
+from policy.sentence_pools import CAPITALISATION_DIR, POOLS_DIR, SENTENCE_KINDS, SENTENCE_TYPES_DIR, WORD_PROBLEMS_DIR
+from policy.sentence_types import SENTENCE_TYPES, check_sentence
 from policy.word_problems import WORD_PROBLEMS
 from policy.skip_counting import SKIP_COUNTING
 from policy.task_admin import COMMON_FIELDS, NOT_FOR_PARENT_CHECK, SPELLING_SETTINGS, Agent, Answer, acting
@@ -140,6 +143,8 @@ def _settings_of(kind: str) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str
         return PARTS_OF_SPEECH_SETTINGS, (), ("pools", "parts_of_speech")
     if kind == CAPITALISATION:
         return PARTS_OF_SPEECH_SETTINGS, (), ("pools", "help_points")
+    if kind == SENTENCE_TYPES:
+        return PARTS_OF_SPEECH_SETTINGS, (), ("pools",)
     if kind == SKIP_COUNTING:
         return SKIP_COUNTING_SETTINGS, tuple(table.field for table in SKIP_COUNTING_TABLES), ()
     if kind == ARITHMETIC:
@@ -201,7 +206,7 @@ def task_request(sources: Sources, kind: str, settings: object) -> dict:
                 request.setdefault("lists", {})[name] = _rows(value, name)
             elif name in spelling_directories.FIELDS and kind == spelling.SPELLING:
                 request.setdefault("directories", {})[name] = _directory(sources, name, value)
-            elif name == "pools" and kind in (PARTS_OF_SPEECH, CAPITALISATION):
+            elif name == "pools" and kind in (PARTS_OF_SPEECH, CAPITALISATION, SENTENCE_TYPES):
                 request["pools"] = _pool_names(sources, value, kind)
             elif name == "help_points" and kind == CAPITALISATION:
                 request["help_points"] = _names(value, name)
@@ -234,9 +239,9 @@ def _directory(sources: Sources, name: str, value: object) -> str:
 
 
 def _pool_names(sources: Sources, value: object, kind: str = PARTS_OF_SPEECH) -> list[str]:
-    """Return the names of the pools a parts of speech or capitalisation task chooses by id. An id of the other kind is refused."""
+    """Return the names of the pools a task chooses by id. An id of a pool of another kind is refused."""
     ids = _names(value, "pools")
-    folder = {CAPITALISATION: CAPITALISATION_DIR, WORD_PROBLEMS: WORD_PROBLEMS_DIR}.get(kind, POOLS_DIR)
+    folder = {CAPITALISATION: CAPITALISATION_DIR, SENTENCE_TYPES: SENTENCE_TYPES_DIR, WORD_PROBLEMS: WORD_PROBLEMS_DIR}.get(kind, POOLS_DIR)
     found = {entry["id"]: entry["name"] for entry in pool_list(_tasks(sources).policy_file.parent, folder) if "problem" not in entry}
     unknown = [pool for pool in ids if pool not in found]
     if unknown:
@@ -484,6 +489,108 @@ def delete_capitalisation_pool(sources: Sources, arguments: Mapping, writer: Wri
     return _answer(body, writer, lambda: {"deleted": {"id": pool_id, "name": page["name"]}})
 
 
+# Sentence type pools
+
+
+def _type_sentence(item: object, kind: str, number: int) -> dict:
+    """Return a sentence in the pool file's form as the page sends it, after checking it fits ``kind``."""
+    where = f"{kind} sentence {number}"
+    if isinstance(item, str):
+        text, level = item, None
+    elif isinstance(item, Mapping):
+        unknown = sorted(str(key) for key in set(item) - {"sentence", LEVEL})
+        if unknown:
+            raise ValueError(f"{where}: {unknown[0]} is not part of a sentence. A sentence has sentence and {LEVEL}.")
+        text, level = item.get("sentence"), item.get(LEVEL)
+    else:
+        raise ValueError(f"{where} must be a sentence, or a mapping with sentence and {LEVEL}.")
+    try:
+        tidy = check_sentence(text, kind)
+    except ValueError as error:
+        raise ValueError(f"{where}: {str(error).removeprefix('sentence: ')}") from None
+    return {"text": tidy, LEVEL: "" if level is None else str(level)}
+
+
+def type_sentences(listed: object, name: str) -> dict[str, list[dict]]:
+    """Return sentences in the pool file's form, a list for each type, as the page sends them.
+
+    Raises ``WriteRefused`` with every problem.
+    """
+    if not isinstance(listed, Mapping):
+        raise WriteRefused([f"{name} must map each of {', '.join(SENTENCE_KINDS)} to a list of sentences, each a text or a mapping with sentence and {LEVEL}."])
+    sentences: dict[str, list[dict]] = {kind: [] for kind in SENTENCE_KINDS}
+    reasons = [f"{kind} is not a sentence type. Use {', '.join(SENTENCE_KINDS)}." for kind in listed if kind not in sentences]
+    for kind in SENTENCE_KINDS:
+        items = listed.get(kind, [])
+        if not isinstance(items, list):
+            reasons.append(f"{kind} must be a list of sentences.")
+            continue
+        for number, item in enumerate(items, 1):
+            try:
+                sentences[kind].append(_type_sentence(item, kind, number))
+            except ValueError as error:
+                reasons.append(str(error))
+    if reasons:
+        raise WriteRefused(reasons, heading="The pool was not changed." if len(reasons) > 1 else None)
+    return sentences
+
+
+def _shown_type_pool(sources: Sources, pool_id: str):
+    return lambda: {"pool": get_sentence_type_pool(sources, {"id": pool_id})}
+
+
+def create_sentence_type_pool(sources: Sources, arguments: Mapping, writer: Writer) -> dict:
+    request = {"name": _text(arguments, "name"), "sentences": type_sentences(arguments.get("sentences"), "sentences"), **_level(arguments)}
+    with _with(writer):
+        body = _made(_sentence_type_pools(sources).create(request, writer.parent))
+    return _answer(body, writer, _shown_type_pool(sources, body.get("pool", {}).get("id", "")))
+
+
+def update_sentence_type_pool(sources: Sources, arguments: Mapping, writer: Writer) -> dict:
+    pool_id = _text(arguments, "id")
+    pools = _sentence_type_pools(sources)
+    page = _made(pools.page(pool_id))
+    added = type_sentences(arguments["add"], "add") if arguments.get("add") else {kind: [] for kind in SENTENCE_KINDS}
+    removing = arguments.get("remove") or []
+    if not isinstance(removing, list) or not all(isinstance(text, str) for text in removing):
+        raise WriteRefused(["remove must be a list of sentences, each its exact text."])
+    texts = [sentence["text"] for kind in SENTENCE_KINDS for sentence in page["sentences"].get(kind, [])]
+    missing = [text for text in removing if text not in texts]
+    if missing:
+        raise WriteRefused([f"No sentence in {page['name']} reads exactly: {text}" for text in missing])
+    sentences = {
+        kind: [
+            {**sentence, "origin": origin}
+            for origin, sentence in enumerate(page["sentences"].get(kind, []))
+            if sentence["text"] not in removing
+        ]
+        + added[kind]
+        for kind in SENTENCE_KINDS
+    }
+    request = {"version": page["version"], "sentences": sentences, **_level(arguments)}
+    with _with(writer):
+        body = _made(pools.save(pool_id, request, writer.parent))
+    return _answer(body, writer, _shown_type_pool(sources, pool_id))
+
+
+def rename_sentence_type_pool(sources: Sources, arguments: Mapping, writer: Writer) -> dict:
+    pool_id = _text(arguments, "id")
+    pools = _sentence_type_pools(sources)
+    page = _made(pools.page(pool_id))
+    with _with(writer):
+        body = _made(pools.rename(pool_id, {"version": page["version"], "name": arguments.get("name")}, writer.parent))
+    return _answer(body, writer, _shown_type_pool(sources, pool_id))
+
+
+def delete_sentence_type_pool(sources: Sources, arguments: Mapping, writer: Writer) -> dict:
+    pool_id = _text(arguments, "id")
+    pools = _sentence_type_pools(sources)
+    page = _made(pools.page(pool_id))
+    with _with(writer):
+        body = _made(pools.delete(pool_id, {"version": page["version"]}, writer.parent))
+    return _answer(body, writer, lambda: {"deleted": {"id": pool_id, "name": page["name"]}})
+
+
 # The tools
 
 _DRY_RUN = {
@@ -507,7 +614,7 @@ _SETTINGS = {
         "{\"value\": 5, \"weight\": 2}. Arithmetic rows take no weight, and one given is ignored, because questions are "
         "weighted from his record. "
         "A parts of speech task's pools are "
-        "pool ids from list_sentence_pools, a capitalisation task's from list_capitalisation_pools, and a word problems task's from list_word_problem_pools. "
+        "pool ids from list_sentence_pools, a capitalisation task's from list_capitalisation_pools, a sentence types task's from list_sentence_type_pools, and a word problems task's from list_word_problem_pools. "
         "An equations, exponents, inequalities, or word problems task's own fields are as get_task shows them under maths, "
         "such as patterns (a list of names, or of {\"pattern\": name, \"weight\": n}), solutions, rules, bases, max_rules, and answer_form. A spelling task's directories are existing paths from the data directory. "
         "null clears a setting."
@@ -548,6 +655,30 @@ _CAPITAL_SENTENCES = {
         "\"level_of_difficulty\": 1.5} for a sentence with a level of its own. Each needs at least one capital letter."
     ),
 }
+_TYPE_SENTENCES = {
+    "type": "object",
+    "properties": {
+        kind: {
+            "type": "array",
+            "items": {
+                "oneOf": [
+                    {"type": "string"},
+                    {"type": "object", "properties": {"sentence": {"type": "string"}, LEVEL: {"type": ["number", "string"]}}, "required": ["sentence"]},
+                ]
+            },
+        }
+        for kind in SENTENCE_KINDS
+    },
+    "description": (
+        "Sentences as the pool file writes them, listed under declarative, interrogative, exclamatory, and imperative. A sentence is its text "
+        "with its end mark, such as \"Where did you put my mitten?\", or {\"sentence\": ..., \"level_of_difficulty\": 1.5} for a sentence with a level of its own. "
+        "A declarative sentence ends in a period, an interrogative in a question mark, an exclamatory in an exclamation mark, and an "
+        "imperative in a period or an exclamation mark. A sentence whose end mark does not fit its type is refused. The quiz hides the "
+        "end mark, so an exclamatory sentence must show its feeling in its words, such as \"What a...\", \"How...\", or \"Wow,...\"; "
+        "a statement or a command that only ends in ! is not exclamatory. A pool needs at least one sentence."
+    ),
+}
+_TYPE_POOL_ID = {"id": {"type": "string", "description": "The pool's id, from list_sentence_type_pools."}}
 _POOL_LEVEL = {LEVEL: {"type": ["number", "string"], "description": "The pool's level of difficulty, 0.5 through 10."}}
 _POOL_ID = {"id": {"type": "string", "description": "The pool's id, from list_sentence_pools."}}
 _CAP_POOL_ID = {"id": {"type": "string", "description": "The pool's id, from list_capitalisation_pools."}}
@@ -561,7 +692,7 @@ WRITE_TOOLS: tuple[Tool, ...] = (
     Tool(
         "create_task", "tasks", "create",
         "Make a task, as the new task page does: arithmetic, capitalisation, equations, exponents, inequalities, parts_of_speech, "
-        "skip_counting, spelling, or word_problems. "
+        "sentence_types, skip_counting, spelling, or word_problems. "
         "A spelling task's words are set in the portal.",
         create_task, {**_TASK_KEY, "settings": _SETTINGS, **_DRY_RUN}, ("type", "name"), _key_target, write=True,
     ),
@@ -598,6 +729,32 @@ WRITE_TOOLS: tuple[Tool, ...] = (
     Tool(
         "delete_sentence_pool", "sentence_pools", "delete", "Delete a pool, as its page does. Refused while a task uses it.",
         delete_sentence_pool, {**_POOL_ID, **_DRY_RUN}, ("id",), _pool_target, write=True,
+    ),
+    Tool(
+        "create_sentence_type_pool", "sentence_type_pools", "create",
+        "Make a sentence type pool, listed in sentence_type_pools. Its sentences are written by type, each with an end mark that fits its type: "
+        "declarative ends in '.', interrogative in '?', exclamatory in '!', and imperative in '.' or '!'. The quiz hides the end mark, "
+        "so an exclamatory sentence must show its feeling in its words, such as 'What a...', 'How...', or 'Wow,...'.",
+        create_sentence_type_pool, {"name": {"type": "string"}, "sentences": _TYPE_SENTENCES, **_POOL_LEVEL, **_DRY_RUN},
+        ("name", "sentences"), _pool_target, write=True,
+    ),
+    Tool(
+        "update_sentence_type_pool", "sentence_type_pools", "update",
+        "Add and remove a pool's sentences together. A sentence is removed by its exact text, end mark included, and changed by removing "
+        "it and adding the new one under its type. An added sentence's end mark must fit its type: declarative '.', interrogative '?', "
+        "exclamatory '!', imperative '.' or '!'. An exclamatory sentence must show its feeling in its words, such as 'What a...', "
+        "'How...', or 'Wow,...', because the quiz hides the end mark.",
+        update_sentence_type_pool,
+        {**_TYPE_POOL_ID, "add": _TYPE_SENTENCES, "remove": {"type": "array", "items": {"type": "string"}}, **_POOL_LEVEL, **_DRY_RUN},
+        ("id",), _pool_target, write=True,
+    ),
+    Tool(
+        "rename_sentence_type_pool", "sentence_type_pools", "update", "Rename a pool, and the name in each task that uses it, as its page does.",
+        rename_sentence_type_pool, {**_TYPE_POOL_ID, "name": {"type": "string"}, **_DRY_RUN}, ("id", "name"), _pool_target, write=True,
+    ),
+    Tool(
+        "delete_sentence_type_pool", "sentence_type_pools", "delete", "Delete a pool, as its page does. Refused while a task uses it.",
+        delete_sentence_type_pool, {**_TYPE_POOL_ID, **_DRY_RUN}, ("id",), _pool_target, write=True,
     ),
     Tool(
         "create_capitalisation_pool", "capitalisation_pools", "create",

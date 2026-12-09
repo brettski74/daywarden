@@ -26,6 +26,7 @@ import { factsAddress } from "../facts";
 import { MATHS_TYPES, mathsPatternsAddress } from "../mathsPatterns";
 import { taskWordsAddress } from "../spellingWords";
 import { taskConfusionsAddress } from "../confusions";
+import { taskTypeConfusionsAddress } from "../sentenceTypeConfusions";
 import { Shape, TrendChart, type Marked, type TrendSeries } from "../components/charts/TrendChart";
 import type { Tick } from "../components/charts/ChartFrame";
 import { ContextBar, StatusBar, useTitle } from "../slots";
@@ -174,6 +175,11 @@ export function TaskTrend() {
       {task.type === "parts_of_speech" && (
         <p className="trend-facts">
           <Link to={taskConfusionsAddress(task.name, report.view)}>Parts of speech confusions</Link>
+        </p>
+      )}
+      {task.type === "sentence_types" && (
+        <p className="trend-facts">
+          <Link to={taskTypeConfusionsAddress(task.name, report.view)}>Sentence types confusions</Link>
         </p>
       )}
       {!task.in_policy && trend !== null && <p className="task-gone">{task.label} is not in the policy.</p>}

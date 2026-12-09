@@ -64,6 +64,7 @@ export const CLASS_LABELS: Record<string, string> = {
   tasks: "Tasks",
   sentence_pools: "Sentence Pools",
   capitalisation_pools: "Capitalisation Pools",
+  sentence_type_pools: "Sentence Type Pools",
   word_problem_pools: "Word Problem Pools",
   attempts: "Attempts",
   usage: "Usage",

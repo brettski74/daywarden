@@ -17,6 +17,8 @@ import { CapitalisationEditor } from "../components/CapitalisationEditor";
 import { WordProblemEditor } from "../components/WordProblemEditor";
 import { SentenceEditor } from "../components/SentenceEditor";
 import * as capital from "../capitalisation";
+import * as typed from "../sentenceTypes";
+import { SentenceTypeEditor } from "../components/SentenceTypeEditor";
 import * as word from "../wordProblems";
 import { label } from "../labels";
 import { kindOf, poolData, type PoolKind, type PoolReport } from "../pools";
@@ -61,6 +63,8 @@ type Editor = {
   blocked: (blocks: unknown[], errors: Errors) => boolean;
   request: (blocks: unknown[]) => unknown;
   counts: (blocks: unknown[], errors: Errors) => string;
+  /** How many sentences or problems the pool holds, for the delete message. */
+  count: (data: PoolData) => number;
   draw: (props: { data: PoolData; blocks: unknown[]; poolLevel: string; errors: Errors; onBlocks: (change: (blocks: unknown[]) => unknown[]) => void }) => ReactNode;
 };
 
@@ -72,6 +76,7 @@ const PARTS_EDITOR: Editor = {
   blocked: (blocks) => blocked(blocks as Block[]),
   request: (blocks) => toRequest(blocks as Block[]),
   counts: (blocks) => countsText(blocks as Block[]),
+  count: (data) => data.sentences.length,
   draw: ({ data, blocks, poolLevel, onBlocks }) => (
     <SentenceEditor data={data} blocks={blocks as Block[]} poolLevel={poolLevel} onBlocks={onBlocks as never} />
   ),
@@ -84,6 +89,7 @@ const CAPITALISATION_EDITOR: Editor = {
   blocked: (blocks) => capital.blocked(blocks as capital.CapBlock[]),
   request: (blocks) => capital.toRequest(blocks as capital.CapBlock[]),
   counts: (blocks) => capital.countsText(blocks as capital.CapBlock[]),
+  count: (data) => data.sentences.length,
   draw: ({ data, blocks, poolLevel, onBlocks }) => (
     <CapitalisationEditor data={data as unknown as capital.CapPoolData} blocks={blocks as capital.CapBlock[]} poolLevel={poolLevel} onBlocks={onBlocks as never} />
   ),
@@ -97,12 +103,28 @@ const WORD_EDITOR: Editor = {
   blocked: (blocks, errors) => word.blocked(blocks as word.WordBlock[], errors),
   request: (blocks) => word.toRequest(blocks as word.WordBlock[]),
   counts: (blocks, errors) => word.countsText(blocks as word.WordBlock[], errors),
+  count: (data) => (data as unknown as word.WordPoolData).problems.length,
   draw: ({ data, blocks, poolLevel, errors, onBlocks }) => (
     <WordProblemEditor data={data as unknown as word.WordPoolData} blocks={blocks as word.WordBlock[]} poolLevel={poolLevel} errors={errors} onBlocks={onBlocks as never} />
   ),
 };
 
+const SENTENCE_TYPE_EDITOR: Editor = {
+  items: "sentences",
+  fixFirst: FIX_FIRST,
+  loaded: (data) => typed.loaded(data as unknown as typed.TypedPoolData),
+  changed: (data, blocks) => typed.blocksChanged(data as unknown as typed.TypedPoolData, blocks as typed.TypeBlock[]),
+  blocked: (blocks) => typed.blocked(blocks as typed.TypeBlock[]),
+  request: (blocks) => typed.toRequest(blocks as typed.TypeBlock[]),
+  counts: (blocks) => typed.countsText(blocks as typed.TypeBlock[]),
+  count: (data) => typed.total(data as unknown as typed.TypedPoolData),
+  draw: ({ data, blocks, poolLevel, onBlocks }) => (
+    <SentenceTypeEditor data={data as unknown as typed.TypedPoolData} blocks={blocks as typed.TypeBlock[]} poolLevel={poolLevel} onBlocks={onBlocks as never} />
+  ),
+};
+
 function editorOf(kind: PoolKind): Editor {
+  if (kind.list.includes("sentence-type")) return SENTENCE_TYPE_EDITOR;
   if (kind.list.includes("word-problem")) return WORD_EDITOR;
   return kind.list.includes("capitalisation") ? CAPITALISATION_EDITOR : PARTS_EDITOR;
 }
@@ -278,7 +300,7 @@ function PoolEditor({ data }: { data: PoolData }) {
     [shownBlocks],
   );
 
-  const count = (editor.items === "problems" ? (data as unknown as word.WordPoolData).problems : data.sentences).length;
+  const count = editor.count(data);
   return (
     <>
       <ContextBar>

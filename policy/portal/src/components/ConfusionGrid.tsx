@@ -5,7 +5,7 @@ import { LEFT_OUT, NO_PART, rightText, shareLevel, type ConfusionsData, type Gri
 export type PointedCell = { row: GridRow; column: GridColumn; count: number };
 
 type Props = {
-  data: ConfusionsData;
+  data: Pick<ConfusionsData, "columns" | "rows">;
   /** The chosen pair, if any. */
   chosen: { from: string; to: string } | null;
   /** The address that chooses a pair. */

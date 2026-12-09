@@ -59,6 +59,8 @@ export type TaskData = {
   parts_of_speech?: PosData;
   /** A capitalisation task's settings and pools, which has no filter of parts. */
   capitalisation?: Omit<PosData, "filter">;
+  /** A sentence types task's settings and pools, which has no filter of parts or help points either. */
+  sentence_types?: Omit<PosData, "filter">;
   /** A word problems task's settings and pools, which has no filter of parts either. */
   word_problems?: Omit<PosData, "filter">;
   /** An equations, exponents, or inequalities task's patterns or rules, choices, and settings. */
@@ -216,11 +218,11 @@ function pendingMoves(moves: Record<string, Pool>, words: SpellingWord[]): Recor
 function changed(data: TaskData, edits: Edits, words: SpellingWord[]): boolean {
   const differs = (shown: Record<string, string>, edited: Record<string, string>) =>
     Object.entries(edited).some(([key, value]) => value.trim() !== (shown[key] ?? "").trim());
-  const settings = (data.spelling ?? data.parts_of_speech ?? data.capitalisation ?? data.word_problems ?? data.maths ?? data.skip_counting ?? data.arithmetic)?.settings ?? {};
+  const settings = (data.spelling ?? data.parts_of_speech ?? data.capitalisation ?? data.sentence_types ?? data.word_problems ?? data.maths ?? data.skip_counting ?? data.arithmetic)?.settings ?? {};
   if (differs(data.fields, edits.fields) || differs(settings, edits.settings)) return true;
   if (edits.groups !== null && edits.groups.join("\n") !== data.groups.join("\n")) return true;
   if (data.maths && anyMathsChange(data.maths, edits.maths)) return true;
-  const pooled = data.parts_of_speech ?? data.capitalisation ?? data.word_problems;
+  const pooled = data.parts_of_speech ?? data.capitalisation ?? data.sentence_types ?? data.word_problems;
   if (pooled) {
     if (edits.pools !== null && !sameList(edits.pools, pooled.pools)) return true;
     if (data.capitalisation?.help && edits.help !== null && !sameList([...edits.help].sort(), [...data.capitalisation.help.selected].sort())) return true;
@@ -302,7 +304,7 @@ function TaskEditor({ data: given, types, restored }: { data: TaskData; types?: 
     if (!dirty || opening.current || currentLocation.pathname === nextLocation.pathname) return false;
     return otherDirty || !nextLocation.pathname.startsWith(`${taskPath(data)}/words/`);
   });
-  const pos = data.parts_of_speech ?? data.capitalisation ?? data.word_problems;
+  const pos = data.parts_of_speech ?? data.capitalisation ?? data.sentence_types ?? data.word_problems;
   const filterless = data.parts_of_speech === undefined;
   const wordy = data.word_problems !== undefined;
   const posPools = edits.pools ?? pos?.pools ?? [];
@@ -696,6 +698,7 @@ function TaskEditor({ data: given, types, restored }: { data: TaskData; types?: 
               pools={posPools}
               filter={filterless ? null : posFilter}
               problems={wordy}
+              types={data.sentence_types !== undefined}
               onSetting={setSetting}
               onPools={(next) => setEdits((current) => ({ ...current, pools: sameList([...next].sort(), [...pos.pools].sort()) ? null : next }))}
               onFilter={(next) => setEdits((current) => ({ ...current, filter: next }))}

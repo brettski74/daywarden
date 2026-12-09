@@ -162,7 +162,7 @@ A policy edit does not disturb a transfer until that stored time or a volume cei
 
 ## Tasks
 
-Under `tasks:`, each key is a task type, `arithmetic`, `capitalisation`, `equations`, `skip_counting`, `parts_of_speech`, `spelling`, or `parent_check`, and under each type each key is a task name. Each task has the common attributes below and a `body` with the settings its type needs. Each type's subsection after this one describes its body.
+Under `tasks:`, each key is a task type, `arithmetic`, `capitalisation`, `equations`, `sentence_types`, `skip_counting`, `parts_of_speech`, `spelling`, or `parent_check`, and under each type each key is a task name. Each task has the common attributes below and a `body` with the settings its type needs. Each type's subsection after this one describes its body.
 
 ```yaml
 tasks:
@@ -558,6 +558,47 @@ tasks:
 The load fails, and the previous policy stays in force, for two pools with the same name, a task that names an unknown pool, a pool with no sentences, an empty sentence, a sentence with no capital, the same sentence twice in one pool, or a `level_of_difficulty` outside 0.5 through 10. The error names the pool, and the sentence where there is one.
 
 The run, its end conditions, and the time follow parts of speech tasks. The question shows the sentence in large lower case text, with "Click the words that need a capital letter". The first word and `I` are lower case too. A word with a letter is shaded light grey under the mouse; a word with no letter, such as `—` or `3`, cannot be clicked. Clicking a word shows it as the pool spells it, in blue, and clicking it again puts it back. A word with no capital in the pool shows with only its first letter capitalised. He submits with Submit or Enter, which do nothing when no word is clicked or nothing has changed since his last wrong try. A sentence is right when the words he clicked are exactly the words with a capital in the pool, compared by position. He has three tries worth 1, 0.5, and 0.25 points. After a wrong first or second try the page says how many clicked words should not have capitals and how many capitals he missed, and his clicks stay as they were. After a wrong third try, or when the timer empties, every word is shown as the pool spells it: a word with a capital that he clicked is blue, a word he clicked that has none and a word with a capital he did not click are red, and the rest are black. "Next Question" and Enter are ignored for the first 3 seconds of the answer. The attempt `detail` is as for parts of speech, except that `settings` holds each sentence's `sentence` and `level_of_difficulty`, and a question's `words` hold each word as the pool spells it and whether it has a `capital`, and each try holds its `clicks`, the positions of the words he clicked.
+
+### Sentence types tasks
+
+A `sentence_types` task (S051.1) asks which of the four types a sentence is: declarative, interrogative, exclamatory, or imperative. It draws sentences from named **sentence type pools**. Each pool is a YAML file under `sentence_type_pools/` beside the root policy file, stored, named, loaded, and identified as a parts of speech pool is: the file name is a stable id, the pool's user-visible `name` is what tasks list, only pools a `sentence_types` task names are loaded, and two pools with the same name are a load error that names both files. A pool has `name`, `level_of_difficulty` (0.5 through 10, default 1), and `sentences`, which maps one or more of `declarative`, `interrogative`, `exclamatory`, and `imperative` to a list of sentences. A pool need not have all four types. Each sentence is written with its end mark, and is a string or a mapping with `sentence` and `level_of_difficulty`, which overrides the pool's.
+
+```yaml
+# sentence_type_pools/grade-3-mix.yaml
+name: Grade 3 mix
+level_of_difficulty: 1
+sentences:
+  declarative:
+    - The bus is late today.
+  interrogative:
+    - Where did you put my mitten?
+  exclamatory:
+    - What a huge snowman that is!
+  imperative:
+    - Please close the door.
+    - sentence: Watch out for the puck!
+      level_of_difficulty: 1.5
+```
+
+The end mark must fit the type: a declarative sentence ends in `.`, an interrogative in `?`, an exclamatory in `!`, and an imperative in `.` or `!`. The quiz hides the end mark, so an exclamatory sentence should show its feeling in its words, such as "What a...", "How...", or "Wow,...". The same sentence may not be in a pool twice, under one type or two, whatever the case of its letters.
+
+A task's `body` has `pools`, `timeout`, `correct_answers_required`, `minimum_questions`, and `maximum_questions`, which are the capitalisation task's as above, except that `timeout` defaults to `30s`. There is no filter by type and no `help_points`. A sentence's time is its level of difficulty times `timeout`, rounded up to whole seconds, so `level_of_difficulty: 1.5` with the default gets 45 seconds.
+
+```yaml
+tasks:
+  sentence_types:
+    sentence-types-1:
+      group: younger
+      body:
+        pools: [Grade 3 mix]
+        timeout: 30s
+```
+
+The load fails, and the previous policy stays in force, for two pools with the same name, a task that names an unknown pool, a pool with no sentences, a type other than the four, an empty sentence, the same sentence twice in one pool, a `level_of_difficulty` outside 0.5 through 10, or a sentence whose end mark does not fit its type. The error names the pool, and the type and sentence where there is one.
+
+The run and its end conditions follow parts of speech tasks. The question asks "What type of sentence is this?" above the sentence in large text, without its end mark, and four large buttons: Declarative, Interrogative, Exclamatory, Imperative, always all four. Clicking a button is a try at once. There is no Submit button, and a key cannot choose a type. He has two tries, worth 1 and 0.5 points. After a wrong first try that button turns red and cannot be clicked again, and the page says "Not quite. Try again." A right answer shows the sentence with its end mark and the chosen button blue. After a wrong second try, or when the timer empties, the page shows the answer: the sentence with its end mark, the right button blue, and each type he chose red. "Next Question" and Enter are ignored for the first 3 seconds of the answer. The page is never sent a sentence's end mark or type until the sentence ends. The attempt `detail` is as for parts of speech, except that `settings` holds each sentence's `sentence`, `type`, and `level_of_difficulty`, a question holds its `type`, and each try holds the `choice` he made. A try the timer sent holds a `choice` of `null`.
+
+The Help button, at the bottom right of the start, question, and answer screens, opens a help page that covers the quiz: its heading is "Sentence types help", and it shows all four types with their meaning, examples, and end mark rule, then two tips. Opening it costs nothing, and the timer keeps running. When the timer empties with help open, help stays open, and Back to the quiz then shows the answer. It is in the browser only, so a reload closes it and the timer is still running.
 
 ### Word problems tasks
 

@@ -71,7 +71,7 @@ const NONE = "none";
 
 export type Filters = { task: string[]; pool: string[]; try: string[] };
 
-function listPairs(key: string, chosen: string[], offered: string[]): [string, string][] {
+export function listPairs(key: string, chosen: string[], offered: string[]): [string, string][] {
   const kept = offered.filter((value) => chosen.includes(value));
   if (kept.length === offered.length && !chosen.some((value) => !offered.includes(value))) return [];
   return (chosen.length ? chosen : [NONE]).map((value): [string, string] => [key, value]);

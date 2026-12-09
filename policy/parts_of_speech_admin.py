@@ -118,6 +118,8 @@ def pool_list(root: Path, folder: str = sentence_pools.POOLS_DIR) -> list[dict]:
             entry["name"] = name.strip()
         entry[LEVEL] = shown_level(data.get(LEVEL))
         listed = data.get(sentence_pools.items_key(folder))
+        if isinstance(listed, Mapping):  # a sentence type pool lists its sentences by type
+            listed = [item for each in listed.values() if isinstance(each, list) for item in each]
         entry["sentences"] = len(listed) if isinstance(listed, list) else 0
         pools.append(entry)
     pools.sort(key=lambda entry: (str(entry["name"]).casefold(), str(entry["name"]), str(entry["id"])))

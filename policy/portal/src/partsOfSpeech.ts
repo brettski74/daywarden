@@ -15,6 +15,8 @@ export const SETTINGS = ["timeout", "correct_answers_required", "minimum_questio
 export const DEFAULT_TIMEOUT = "90s";
 /** What a capitalisation task's empty Timeout shows (S040.2). */
 export const CAPITALISATION_TIMEOUT = "60s";
+/** What a sentence types task's empty Timeout shows (S051.2). */
+export const SENTENCE_TYPES_TIMEOUT = "30s";
 /** What a word problems task's empty Timeout shows (S050.6). */
 export const WORD_PROBLEMS_TIMEOUT = "3m";
 export const NO_POOLS = "Choose at least one pool.";

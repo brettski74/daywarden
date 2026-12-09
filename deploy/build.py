@@ -14,7 +14,7 @@ directory, daywarden-<version>/, holding:
     config/               the repository's policy.yaml and bypass.txt.sample, the YAML
                           files in its tasks.d/, which policy.yaml includes, and
                           the pools in its parts_of_speech_pools/,
-                          capitalisation_pools/, and word_problem_pools/
+                          capitalisation_pools/, sentence_type_pools/, and word_problem_pools/
 
 A development machine's own .env and config/bypass.txt are never read, and the
 samples' names are not carried either: its ports are the defaults, and its policy
@@ -57,7 +57,7 @@ SAMPLE_SERVER = "daywarden-server"
 SAMPLE_DEFAULTS = {"PORT_BASE": "8080", "PARENT_NAMES": f"{SAMPLE_SERVER},localhost,127.0.0.1"}
 # A port set on its own wins over PORT_BASE, so the package sets none.
 SINGLE_PORTS = ("PROXY_PORT", "POLICY_PORT", "PROXY_CONFIG_PORT")
-POOLS_DIRS = ("parts_of_speech_pools", "capitalisation_pools", "word_problem_pools")
+POOLS_DIRS = ("parts_of_speech_pools", "capitalisation_pools", "sentence_type_pools", "word_problem_pools")
 COMPOSE_HEADER = """\
 # daywarden {version}. install.sh replaces this file on every upgrade.
 # Change .env and config/ instead. Start with: dw up

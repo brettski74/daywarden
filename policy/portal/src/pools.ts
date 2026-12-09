@@ -1,6 +1,6 @@
 /** Asset Administration's pool pages: their addresses, and where their data lives. There is one set for each kind of pool. */
 
-/** One kind of pool: parts of speech sentences, capitalisation sentences (S040.2), or word problems (S050.7). */
+/** One kind of pool: parts of speech sentences, capitalisation sentences (S040.2), sentence type sentences (S051.2), or word problems (S050.7). */
 export type PoolKind = {
   /** The pool list page, under the router's /parent base. */
   list: string;
@@ -28,6 +28,13 @@ export const CAPITALISATION_POOLS: PoolKind = {
   noun: "capitalisation pool",
   item: "sentence",
 };
+export const SENTENCE_TYPE_POOLS: PoolKind = {
+  list: "/assets/sentence-type-pools",
+  data: "/sentence-type-pools",
+  title: "Sentence Type Pools",
+  noun: "sentence type pool",
+  item: "sentence",
+};
 export const WORD_PROBLEM_POOLS: PoolKind = {
   list: "/assets/word-problem-pools",
   data: "/word-problem-pools",
@@ -44,6 +51,7 @@ export const POOLS_DATA = PARTS_POOLS.data;
 /** The kind of pool a page address belongs to. */
 export function kindOf(pathname: string): PoolKind {
   if (pathname.includes("/word-problem-pools")) return WORD_PROBLEM_POOLS;
+  if (pathname.includes("/sentence-type-pools")) return SENTENCE_TYPE_POOLS;
   return pathname.includes("/capitalisation-pools") ? CAPITALISATION_POOLS : PARTS_POOLS;
 }
 
