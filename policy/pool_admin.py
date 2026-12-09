@@ -28,7 +28,7 @@ from pathlib import Path
 
 import yaml
 
-from policy import capitalisation, capitalisation_admin, sentence_pools, word_problem_admin, word_problems
+from policy import capitalisation, capitalisation_admin, sentence_pools, sentence_type_admin, sentence_types, word_problem_admin, word_problems
 from policy.owned import make_directory, own_like
 from policy.parts_of_speech import PARTS_OF_SPEECH, check_pool_sentence
 from policy.parts_of_speech_admin import LEVEL, level, pool_list, sentences_edit, shown_level, shown_sentences
@@ -57,6 +57,8 @@ class Flavour:
     # The key that lists the pool's items, and what the page says when there are none. Word problem pools list ``problems``.
     items: str = "sentences"
     empty: str = "There are no sentences. Add at least one."
+    # The pool file lists its sentences by sentence type, as a mapping, in place of one list.
+    typed: bool = False
 
 
 PARTS = Flavour(
@@ -73,6 +75,14 @@ WORD_PROBLEMS = Flavour(
     word_problem_admin.shown_problems, word_problem_admin.problems_edit,
     lambda item, difficulty, where: word_problems._pool_problem(item, difficulty, None, where),
     items="problems", empty=word_problem_admin.NO_PROBLEMS,
+)
+
+
+SENTENCE_TYPES = Flavour(
+    sentence_pools.SENTENCE_TYPES_DIR, sentence_types.SENTENCE_TYPES, "sentence type pool", "sentence_type_pool",
+    sentence_type_admin.shown_sentences, sentence_type_admin.sentences_edit,
+    lambda item, difficulty, where: sentence_types._pool_sentence(item, difficulty, None, where), unique=True,
+    empty=sentence_type_admin.NO_SENTENCES, typed=True,
 )
 
 
@@ -387,7 +397,7 @@ def check_pool(path: Path, text: str, flavour: Flavour = PARTS) -> list[str]:
     """Return why a pool file's text would not load if a task named it, or nothing."""
     token = sentence_pools.use_overrides({path.resolve(): text})
     try:
-        pool = sentence_pools.load_pool(path, flavour.items)
+        pool = sentence_pools.load_pool(path, flavour.items, flavour.typed)
     except ValueError as error:
         return list(problems_of(error))
     finally:

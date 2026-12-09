@@ -53,6 +53,7 @@ from policy.review import (
     attempt_report,
     attempts_report,
     confusions_report,
+    sentence_type_confusions_report,
     facts_report,
     maths_patterns_report,
     record_parent_check,
@@ -63,7 +64,7 @@ from policy.sounds import media_type
 from policy.spelling_directories import from_query
 from policy.policy_admin import PolicyChanges
 from policy import maths_page
-from policy.pool_admin import CAPITALISATION, WORD_PROBLEMS, PoolAdmin
+from policy.pool_admin import CAPITALISATION, SENTENCE_TYPES, WORD_PROBLEMS, PoolAdmin
 from policy.task_admin import TaskAdmin, missing
 from policy.task_create import TaskChanges
 from policy.tasks import AttemptStore, TaskKey
@@ -108,6 +109,7 @@ REVIEWER_ADDRESSES = frozenset(
         ("GET", "/parent/api/attempts/maths/{kind}"),
         ("GET", "/parent/api/attempts/words"),
         ("GET", "/parent/api/attempts/parts-of-speech"),
+        ("GET", "/parent/api/attempts/sentence-types"),
         ("GET", "/parent/api/attempts/{attempt_id}"),
         # The one reviewer write: a parent check, for work done outside the system.
         ("POST", "/parent/api/parent-check"),
@@ -239,6 +241,7 @@ def install_portal(
     policy_changes = PolicyChanges(tasks) if tasks is not None else None
     capitalisation_pools = PoolAdmin(tasks, CAPITALISATION) if tasks is not None else None
     word_problem_pools = PoolAdmin(tasks, WORD_PROBLEMS) if tasks is not None else None
+    sentence_type_pools = PoolAdmin(tasks, SENTENCE_TYPES) if tasks is not None else None
     gate = PortalGate(accounts, loaded)
     guard = gate.guard
     acting = gate.acting
@@ -394,6 +397,25 @@ def install_portal(
                 timezone=None if policy is None else policy.timezone,
                 pairs=list(request.query_params.multi_items()),
                 root=pools_root,
+            ),
+        )
+
+    @app.get("/parent/api/attempts/sentence-types")
+    async def attempt_sentence_type_confusions(request: Request) -> Response:
+        _username, refused = guard(request)
+        if refused is not None:
+            return refused
+        now = loaded()
+        policy = now.policy
+        return _json(
+            200,
+            sentence_type_confusions_report(
+                attempts,
+                client_names(policy),
+                now=now.clock.local(),
+                tasks=() if policy is None else policy.tasks,
+                timezone=None if policy is None else policy.timezone,
+                pairs=list(request.query_params.multi_items()),
             ),
         )
 
@@ -694,6 +716,7 @@ def install_portal(
 
     pool_routes("parts-of-speech-pools", pools, "Parts of speech")
     pool_routes("capitalisation-pools", capitalisation_pools, "Capitalisation")
+    pool_routes("sentence-type-pools", sentence_type_pools, "Sentence type")
 
     # The live check of a word problem pool page. It is registered before the pool routes, whose {pool_id} would match it.
     @app.post("/parent/api/word-problem-pools/check")

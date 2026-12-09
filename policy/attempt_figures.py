@@ -36,13 +36,14 @@ from policy.arithmetic import ARITHMETIC
 from policy.capitalisation import CAPITALISATION
 from policy.parts_of_speech import HELP, PARTS_OF_SPEECH
 from policy.quiz import CORRECT, TIMEOUT
+from policy.sentence_types import SENTENCE_TYPES
 from policy.skip_counting import SKIP_COUNTING
 from policy.skip_counting import parse_settings as skip_counting_settings
 from policy.spelling import CURRENT, REVISION
 from policy.spelling_words import SPELLING
 
 MATHS_TYPES = ("equations", "exponents", "inequalities", "word_problems")
-TYPES = (ARITHMETIC, CAPITALISATION, *MATHS_TYPES, PARTS_OF_SPEECH, SKIP_COUNTING, SPELLING)
+TYPES = (ARITHMETIC, CAPITALISATION, *MATHS_TYPES, PARTS_OF_SPEECH, SENTENCE_TYPES, SKIP_COUNTING, SPELLING)
 
 
 @dataclass(frozen=True)
@@ -159,7 +160,7 @@ def _pass_mark(task_type: str, settings: Mapping) -> int | None:
 
 
 def _maximum(task_type: str, settings: Mapping) -> int | None:
-    if task_type in (CAPITALISATION, PARTS_OF_SPEECH, SKIP_COUNTING, *MATHS_TYPES):
+    if task_type in (CAPITALISATION, PARTS_OF_SPEECH, SENTENCE_TYPES, SKIP_COUNTING, *MATHS_TYPES):
         return _whole(settings.get("maximum_questions"))
     return None
 

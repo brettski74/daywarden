@@ -53,7 +53,7 @@ function Marked({ ask, position }: { ask: Ask; position: number }) {
   );
 }
 
-function ShareKey() {
+export function ShareKey({ right = "Right: the part, or no part left out" }: { right?: string }) {
   return (
     <ul className="facts-key" data-shade="share" aria-label="Key">
       {SHARE_LEVELS.map(({ level, label }) => (
@@ -64,7 +64,7 @@ function ShareKey() {
       ))}
       <li>
         <span className="facts-swatch confusion-right-swatch" aria-hidden="true" />
-        Right: the part, or no part left out
+        {right}
       </li>
     </ul>
   );

@@ -726,7 +726,10 @@ class Judged:
 
 
 class Session(QuizRecord):
-    """The parts of speech record on one attempt."""
+    """The parts of speech record on one attempt. ``TRIES`` and ``POINTS`` are the tries a sentence gets and what each is worth."""
+
+    TRIES = TRIES
+    POINTS = POINTS
 
     def __init__(
         self, detail: Mapping, body: Mapping, rng: random.Random | None = None, root: Path | None = None
@@ -964,7 +967,7 @@ class Session(QuizRecord):
             outcome = CORRECT
         elif expired:
             outcome = TIMEOUT
-        elif attempt >= TRIES:
+        elif attempt >= self.TRIES:
             outcome = INCORRECT
         else:
             outcome = WRONG
@@ -972,7 +975,7 @@ class Session(QuizRecord):
             pending.update(
                 outcome=outcome,
                 correct_try=attempt if outcome == CORRECT else None,
-                points=POINTS[attempt - 1] if outcome == CORRECT else 0,
+                points=self.POINTS[attempt - 1] if outcome == CORRECT else 0,
             )
         self.touch(now)
         verdict = None if outcome == WRONG else self.verdict()

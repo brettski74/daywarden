@@ -23,6 +23,7 @@ from pathlib import Path
 from policy.arithmetic import ARITHMETIC
 from policy.maths_admin import TYPES as MATHS_TYPES
 from policy.capitalisation import CAPITALISATION
+from policy.sentence_types import SENTENCE_TYPES
 from policy.owned import make_directory, own_like
 from policy.parts_of_speech import PARTS_OF_SPEECH
 from policy.skip_counting import SKIP_COUNTING
@@ -46,7 +47,7 @@ from policy.week import Weeks
 
 TASKS_DIR = "tasks.d"
 # A parent check is only how a parent records credit for work done outside daywarden, so it is never made here.
-NEW_TYPES = tuple(sorted((ARITHMETIC, CAPITALISATION, *MATHS_TYPES, PARTS_OF_SPEECH, SKIP_COUNTING, SPELLING)))
+NEW_TYPES = tuple(sorted((ARITHMETIC, CAPITALISATION, *MATHS_TYPES, PARTS_OF_SPEECH, SENTENCE_TYPES, SKIP_COUNTING, SPELLING)))
 CHOOSE_TYPE = "Choose the task's type."
 _EMPTY = WrittenTask({}, (), {})
 _WRITTEN_ORDER = ("group", "groups", *COMMON_FIELDS, "body")

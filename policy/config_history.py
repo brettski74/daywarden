@@ -60,7 +60,7 @@ MCP_KEPT = "The MCP settings in mcp.yaml are kept as they are now. They are chan
 REFUSED = "The files of this version do not pass dw check, so nothing was reverted."
 _STAMP = re.compile(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2} [+-]\d{4} ")
 _RENAMED = re.compile(
-    r"renamed (?P<kind>client group|site group|time window|quota|rule set|task|parts of speech pool|capitalisation pool|word problem pool) "
+    r"renamed (?P<kind>client group|site group|time window|quota|rule set|task|parts of speech pool|capitalisation pool|sentence type pool|word problem pool) "
     r"(?P<old>.+) to (?P<new>.+)\Z"
 )
 # What a rename leaves under the new name, as the rows rename_history.py and the task rename move.

@@ -26,8 +26,19 @@ from policy.policy_admin import PolicyChanges
 from policy.pool_admin import PoolAdmin
 from policy.portal import client_names
 from policy.parts_of_speech_report import LEFT_OUT, NO_PART, NO_POOL, TRY_CHOICES, pair_placements, word_asks
+from policy.sentence_types_report import pair_placements as sentence_type_pairs
 from policy.parts_of_speech import word_key
-from policy.review import NOT_STORED, attempt_report, attempts_report, confusions_report, facts_report, maths_patterns_report, trend_report, words_report
+from policy.review import (
+    NOT_STORED,
+    attempt_report,
+    attempts_report,
+    confusions_report,
+    facts_report,
+    maths_patterns_report,
+    sentence_type_confusions_report,
+    trend_report,
+    words_report,
+)
 from policy.spelling_report import POOL_CHOICES
 from policy.task_admin import TaskAdmin
 from policy.task_create import TaskChanges
@@ -82,6 +93,7 @@ class Sources:
     tasks: TaskAdmin | None = None
     pools: PoolAdmin | None = None
     capitalisation_pools: PoolAdmin | None = None
+    sentence_type_pools: PoolAdmin | None = None
     word_problem_pools: PoolAdmin | None = None
     changes: TaskChanges | None = None
     policy_changes: PolicyChanges | None = None
@@ -434,12 +446,22 @@ def _capitalisation_pools(sources: Sources) -> PoolAdmin:
     return sources.capitalisation_pools
 
 
+def _sentence_type_pools(sources: Sources) -> PoolAdmin:
+    if sources.sentence_type_pools is None:
+        raise ToolProblem("Sentence type pools cannot be read here.")
+    return sources.sentence_type_pools
+
+
 def list_sentence_pools(sources: Sources, _arguments: Mapping) -> dict:
     return _list_pools(_pools(sources))
 
 
 def list_capitalisation_pools(sources: Sources, _arguments: Mapping) -> dict:
     return _list_pools(_capitalisation_pools(sources))
+
+
+def list_sentence_type_pools(sources: Sources, _arguments: Mapping) -> dict:
+    return _list_pools(_sentence_type_pools(sources))
 
 
 def _list_pools(pools: PoolAdmin) -> dict:
@@ -463,6 +485,10 @@ def get_sentence_pool(sources: Sources, arguments: Mapping) -> dict:
 
 def get_capitalisation_pool(sources: Sources, arguments: Mapping) -> dict:
     return _get_pool(_capitalisation_pools(sources), arguments)
+
+
+def get_sentence_type_pool(sources: Sources, arguments: Mapping) -> dict:
+    return _get_pool(_sentence_type_pools(sources), arguments)
 
 
 def _get_pool(pools: PoolAdmin, arguments: Mapping) -> dict:
@@ -619,6 +645,40 @@ def get_parts_of_speech_confusions(sources: Sources, arguments: Mapping) -> dict
     return found
 
 
+def get_sentence_type_confusions(sources: Sources, arguments: Mapping) -> dict:
+    """The sentence types confusions page's grid and each type's Right. A named pair adds its choices."""
+    now = sources.loaded()
+    policy = now.policy
+    pairs = _attempt_pairs(arguments) + _list_pairs(arguments, "task")
+    tries = arguments.get("try")
+    if tries is not None:
+        if not isinstance(tries, list) or not all(isinstance(item, int) and not isinstance(item, bool) for item in tries):
+            raise ToolProblem("try must be a list of try numbers, 1 or 2.")
+        pairs += [("try", str(item)) for item in tries] or [("try", "none")]
+    if "task" in arguments and not _names(arguments, "task"):
+        pairs.append(("task", "none"))
+    found = sentence_type_confusions_report(
+        sources.attempts,
+        client_names(policy),
+        now=now.clock.local(),
+        tasks=() if policy is None else policy.tasks,
+        timezone=None if policy is None else policy.timezone,
+        pairs=pairs,
+    )
+    belongs = _text(arguments, "belongs", required=False)
+    put = _text(arguments, "put", required=False)
+    if bool(belongs) != bool(put):
+        raise ToolProblem("Give both belongs and put to name a pair.")
+    data = found.get("confusions")
+    found["pair"] = None
+    if data is None:
+        return found
+    if belongs:
+        found["pair"] = {"belongs": belongs, "put": put, "choices": sentence_type_pairs(data, belongs.casefold(), put.casefold())}
+    del data["asks"]
+    return found
+
+
 def get_attempt(sources: Sources, arguments: Mapping) -> dict:
     now = sources.loaded()
     raw = arguments.get("id")
@@ -724,6 +784,14 @@ READ_TOOLS: tuple[Tool, ...] = (
         get_capitalisation_pool, {"id": {"type": "string", "description": "The pool's id, from list_capitalisation_pools."}}, ("id",),
         lambda arguments: str(arguments.get("id", "")),
     ),
+    Tool("list_sentence_type_pools", "sentence_type_pools", "read", "Each sentence type pool's id, name, sentence count, and the tasks using it.", list_sentence_type_pools),
+    Tool(
+        "get_sentence_type_pool", "sentence_type_pools", "read",
+        "A sentence type pool's sentences, listed under declarative, interrogative, exclamatory, and imperative, each with its end mark "
+        "and its own level of difficulty if it has one.",
+        get_sentence_type_pool, {"id": {"type": "string", "description": "The pool's id, from list_sentence_type_pools."}}, ("id",),
+        lambda arguments: str(arguments.get("id", "")),
+    ),
     Tool(
         "list_attempts", "attempts", "read",
         "A client group's day so far, its overview by task, and its attempts over a period, newest first, as /parent/attempts shows them. "
@@ -791,8 +859,24 @@ READ_TOOLS: tuple[Tool, ...] = (
         ("client",), lambda arguments: str(arguments.get("client", "")),
     ),
     Tool(
+        "get_sentence_type_confusions", "attempts", "read",
+        "A client group's sentence types confusions, as the confusions page shows them: the grid of choices, with a row for "
+        "each sentence type the choices belong to and a column for each type he chose, and each row's right (a whole "
+        "percentage). Every try that chose a type counts, in expired runs and unfinished attempts too. Name a pair with "
+        "belongs and put to add the sentences behind it.",
+        get_sentence_type_confusions,
+        {
+            **_ATTEMPT_FILTERS,
+            "task": {"type": "array", "items": {"type": "string"}, "description": "Sentence types task names. Every task offered when left out."},
+            "try": {"type": "array", "items": {"type": "integer", "enum": [1, 2]}, "description": "Tries to count. Both when left out."},
+            "belongs": {"type": "string", "description": "A pair's sentence type, such as imperative."},
+            "put": {"type": "string", "description": "The type he chose, such as exclamatory."},
+        },
+        ("client",), lambda arguments: str(arguments.get("client", "")),
+    ),
+    Tool(
         "get_attempt", "attempts", "read",
-        "One attempt's page: its summary, answers, and timings, with an arithmetic, capitalisation, maths, parts of speech, or spelling "
+        "One attempt's page: its summary, answers, and timings, with an arithmetic, capitalisation, maths, parts of speech, sentence types, or spelling "
         "attempt's runs. A maths attempt (equations, exponents, inequalities, or word_problems) has each question as LaTeX with its right "
         "answers, every try's answers, verdict (right, form for the right value in the wrong form, or wrong), hint, points, and time, and "
         "its worked solution as steps in LaTeX. A parts of speech try has each word's row, or left out, judged as the quiz judged it. "

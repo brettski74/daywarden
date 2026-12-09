@@ -36,6 +36,8 @@ from policy.parts_of_speech_report import Labels, PoolLookup, asks_of, confusion
 from policy.parts_of_speech_report import read_choices as read_confusion_choices
 from policy.child_page import FAVICON_PATH
 from policy.fact_figures import operation_of as question_operation
+from policy import sentence_types_report
+from policy.sentence_types import SENTENCE_TYPES
 from policy.report import format_day, format_duration, timezone_note
 from policy.spelling import data_root
 from policy.spelling_report import no_words, offered_tasks, pools_now, read_choices, spelling_runs, this_week_day, words
@@ -439,6 +441,70 @@ def confusions_report(
     return report
 
 
+def sentence_type_confusions_report(
+    attempts: AttemptStore,
+    clients: Sequence[str],
+    *,
+    now: datetime,
+    tasks: Sequence[Task] = (),
+    timezone: str | None = None,
+    pairs: Sequence[tuple[str, str]] = (),
+) -> dict:
+    """Return one client group's sentence types confusions over the period, with the attempts page's choices and the Task and Try filters.
+
+    It is the parts of speech report's shape without a Pool filter or words:
+    ``tasks_offered`` is the Task filter's choices, ``choices`` what is chosen,
+    and ``message`` says why there is nothing to show.
+    """
+    view, notes = read_view(pairs)
+    picks, more = sentence_types_report.read_choices(pairs)
+    notes.extend(more)
+    task_picks = [value.strip() for key, value in pairs if key == "task"]
+    chosen = view.client
+    period, problems = period_of(view, now)
+    notes.extend(problems)
+    report: dict = {
+        "clients": list(clients),
+        "client": chosen,
+        "view": view.as_json(),
+        "notes": notes,
+        "times": timezone_note(timezone),
+        **period_json(period, now),
+        "tasks_offered": [],
+        "choices": {"task": [], "try": list(picks.tries)},
+        "message": None,
+        "confusions": None,
+    }
+    if not chosen:
+        report["message"] = "Choose a client group."
+        return report
+    if clients and chosen not in clients:
+        report["message"] = NOT_IN_HOUSEHOLD
+        return report
+    today = household_day(now)
+    stored = attempts.attempts(chosen)
+    offered = offered_tasks(tasks, chosen, stored if period is not None else (), view, period, today, SENTENCE_TYPES)
+    names = [each["name"] for each in offered]
+    if task_picks:
+        wanted = [name for name in task_picks if name and name != "none"]
+        notes.extend(f"{name} is not a sentence types task here, so it is left out." for name in dict.fromkeys(wanted) if name not in names)
+        picked = [name for name in names if name in wanted]
+    else:
+        picked = names
+    report["tasks_offered"] = offered
+    report["choices"]["task"] = picked
+    if period is None:
+        report["message"] = "Fix the period to show the confusions."
+        return report
+    asks = sentence_types_report.asks_of(stored, view, period, today, picked)
+    found = sentence_types_report.confusions(asks, picks, lambda attempt: _local(attempt.started_at))
+    if found["rows"]:
+        report["confusions"] = found
+    else:
+        report["message"] = sentence_types_report.no_choices(chosen)
+    return report
+
+
 def attempt_report(
     attempts: AttemptStore,
     attempt_id: str,
@@ -472,6 +538,7 @@ def attempt_report(
         "capitalisation": capitalisation_runs(found, _event_time),
         "maths": maths_runs(found, _event_time),
         "parts_of_speech": parts_of_speech_runs(found, _event_time, root),
+        "sentence_types": sentence_types_report.sentence_type_runs(found, _event_time),
         "spelling": spelling_runs(found, _event_time),
         "answers": _answers(found.detail),
         "record": _record(found.detail),

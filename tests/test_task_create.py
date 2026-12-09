@@ -151,13 +151,13 @@ def test_the_new_task_page_offers_every_type_but_parent_check_and_empty_fields(h
     status, body = house.get("/parent/api/new-task")
     assert status == 200
     assert body["types"] == [
-        "arithmetic", "capitalisation", "equations", "exponents", "inequalities", "parts_of_speech", "skip_counting", "spelling", "word_problems",
+        "arithmetic", "capitalisation", "equations", "exponents", "inequalities", "parts_of_speech", "sentence_types", "skip_counting", "spelling", "word_problems",
     ]
     assert body["clients"] == ["younger", "older", "default"]
     assert set(body["fields"].values()) == {""}
 
 
-@pytest.mark.parametrize("kind", ["arithmetic", "parts_of_speech", "skip_counting", "spelling"])
+@pytest.mark.parametrize("kind", ["arithmetic", "parts_of_speech", "sentence_types", "skip_counting", "spelling"])
 def test_locking_in_returns_the_page_of_a_task_with_an_empty_body_and_writes_nothing(house, kind):
     before = house.policy.read_text()
     status, page = house.lock(kind, "Café Sums")

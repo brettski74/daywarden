@@ -71,6 +71,7 @@ permissions:
   tasks: [create, read, update, delete]
   sentence_pools: [create, read, update, delete]
   capitalisation_pools: [create, read, update, delete]
+  sentence_type_pools: [create, read, update, delete]
   word_problem_pools: [create, read, update, delete]
 """
 CAPS = """\
@@ -80,6 +81,25 @@ tasks:
       group: younger
       body:
         pools: [Places]
+"""
+TYPES_TASK = """\
+tasks:
+  sentence_types:
+    types:
+      group: younger
+      body:
+        pools: [Mix]
+"""
+MIX = """\
+name: Mix
+sentences:
+  declarative:
+    - The bus is late today.
+  interrogative:
+    - Where is my mitten?   # kept
+    - Can you help me?
+  exclamatory:
+    - What a huge snowman that is!
 """
 WORD_TASK = """\
 tasks:
@@ -121,6 +141,9 @@ def house(tmp_path, monkeypatch):
     (config / "tasks.d" / "words.yaml").write_text(WORDS, encoding="utf-8")
     (config / "tasks.d" / "caps.yaml").write_text(CAPS, encoding="utf-8")
     (config / "tasks.d" / "word.yaml").write_text(WORD_TASK, encoding="utf-8")
+    (config / "tasks.d" / "types.yaml").write_text(TYPES_TASK, encoding="utf-8")
+    (config / "sentence_type_pools").mkdir()
+    (config / "sentence_type_pools" / "mix.yaml").write_text(MIX, encoding="utf-8")
     (config / "mcp.yaml").write_text(MCP_FILE, encoding="utf-8")
     word_pools.write_pool(config, word_pools.pool(word_pools.COINS, word_pools.SPHERE, name="Grade 9"), "grade-9.yaml")
     write_pool(pools_directory(config, CAPITALISATION_DIR), "places", "Places", ["Anna flew to Paris."])
@@ -474,3 +497,104 @@ def test_the_capitalisation_tools_need_the_capitalisation_pools_permission():
     assert not [name for name in names if name.endswith("capitalisation_pool") and not name.startswith("get_")]
     names = [tool.name for tool in visible(McpSettings(permissions={"sentence_pools": held["sentence_pools"]}), ALL_TOOLS)]
     assert "create_sentence_pool" in names and not [name for name in names if "capitalisation_pool" in name]
+
+
+# Sentence type pools (S051.1)
+
+
+def test_list_and_get_a_sentence_type_pool(house):
+    found = house.ok("list_sentence_type_pools", {})
+    assert found["pools"] == [{"id": "mix", "name": "Mix", "sentences": 4, "tasks": ["types"]}]
+    found = house.ok("get_sentence_type_pool", {"id": "mix"})
+    assert found["sentences"]["interrogative"] == [
+        {"text": "Where is my mitten?", "level_of_difficulty": ""},
+        {"text": "Can you help me?", "level_of_difficulty": ""},
+    ]
+    assert found["sentences"]["imperative"] == []
+
+
+def test_create_a_sentence_type_pool_with_sentences_in_the_files_form(house):
+    sentences = {
+        "declarative": ["We went skating on Saturday."],
+        "imperative": ["Please close the door.", {"sentence": "Watch out for the puck!", "level_of_difficulty": 1.5}],
+    }
+    found = house.ok("create_sentence_type_pool", {"name": "Winter", "sentences": sentences})
+    assert found["pool"]["name"] == "Winter"
+    assert yaml.safe_load(house.text("sentence_type_pools/winter.yaml")) == {"name": "Winter", "sentences": sentences}
+    assert house.commit().endswith("ada via Claude Code: made sentence type pool Winter\n")
+
+
+def test_a_sentence_whose_end_mark_does_not_fit_its_type_is_refused_with_the_load_errors_reason(house):
+    before = house.files()
+    text = house.refused("create_sentence_type_pool", {"name": "Bad", "sentences": {"interrogative": ["Where is my hat."]}})
+    assert "'Where is my hat.' ends in '.', but a interrogative sentence ends in '?'" in text
+    text = house.refused("update_sentence_type_pool", {"id": "mix", "add": {"declarative": ["Is it late?"], "exclamatory": ["Wow, we won."]}})
+    assert "Is it late?" in text and "Wow, we won." in text and "exclamatory sentence ends in '!'" in text
+    text = house.refused("create_sentence_type_pool", {"name": "Bad", "sentences": {"question": ["Why?"]}})
+    assert "question is not a sentence type" in text
+    text = house.refused("create_sentence_type_pool", {"name": "Bad", "sentences": {}})
+    assert "no sentences" in text.lower() or "at least one" in text
+    assert house.files() == before
+
+
+def test_update_adds_and_removes_sentences_by_type_and_keeps_what_it_does_not_touch(house):
+    found = house.ok(
+        "update_sentence_type_pool",
+        {"id": "mix", "add": {"imperative": ["Put on your boots."], "interrogative": ["Do you like pancakes?"]}, "remove": ["Can you help me?"]},
+    )
+    assert found["pool"]["sentences"]["interrogative"][-1]["text"] == "Do you like pancakes?"
+    written = house.text("sentence_type_pools/mix.yaml")
+    assert "- Where is my mitten?   # kept" in written and "Can you help me?" not in written
+    assert yaml.safe_load(written)["sentences"]["imperative"] == ["Put on your boots."]
+    house.ok("update_sentence_type_pool", {"id": "mix", "remove": ["What a huge snowman that is!"]})
+    assert "exclamatory" not in yaml.safe_load(house.text("sentence_type_pools/mix.yaml"))["sentences"]
+    assert "reads exactly" in house.refused("update_sentence_type_pool", {"id": "mix", "remove": ["Not there."]})
+
+
+def test_a_pool_cannot_be_emptied(house):
+    before = house.files()
+    everything = ["The bus is late today.", "Where is my mitten?", "Can you help me?", "What a huge snowman that is!"]
+    assert "at least one" in house.refused("update_sentence_type_pool", {"id": "mix", "remove": everything})
+    assert house.files() == before
+
+
+def test_rename_and_delete_a_sentence_type_pool(house):
+    house.ok("rename_sentence_type_pool", {"id": "mix", "name": "Types"})
+    assert "pools: [Types]" in house.text("tasks.d/types.yaml")
+    assert "cannot be deleted while a task uses it: types" in house.refused("delete_sentence_type_pool", {"id": "mix"})
+    house.ok("create_sentence_type_pool", {"name": "Spare", "sentences": {"declarative": ["It is cold."]}})
+    assert house.ok("delete_sentence_type_pool", {"id": "spare"})["deleted"] == {"id": "spare", "name": "Spare"}
+
+
+def test_a_sentence_types_task_chooses_sentence_type_pools_by_id(house):
+    found = house.ok("create_task", {"type": "sentence_types", "name": "more", "settings": {"groups": ["younger"], "pools": ["mix"], "timeout": "40s"}})
+    assert found["task"]["sentence_types"]["pools"] == ["Mix"]
+    assert found["task"]["sentence_types"]["settings"]["timeout"] == "40s"
+    assert "pools: [Mix]" in house.text("tasks.d/more.yaml")
+    assert "places is not a pool id" in house.refused("update_task", {"type": "sentence_types", "name": "types", "settings": {"pools": ["places"]}})
+    assert "mix is not a pool id" in house.refused("update_task", {"type": "capitalisation", "name": "caps", "settings": {"pools": ["mix"]}})
+    house.ok("update_task", {"type": "sentence_types", "name": "types", "settings": {"correct_answers_required": 2}})
+    assert house.in_force().tasks
+
+
+def test_the_pool_tools_say_the_end_mark_rules_and_how_to_show_an_exclamation():
+    from policy.mcp_server import ALL_TOOLS
+
+    tools = {tool.name: tool for tool in ALL_TOOLS}
+    for name in ("create_sentence_type_pool", "update_sentence_type_pool"):
+        description = tools[name].description + json.dumps(tools[name].schema())
+        assert "'.'" in description and "'?'" in description and "'!'" in description
+        assert "What a" in description and "How" in description and "Wow" in description
+
+
+def test_the_sentence_type_tools_need_the_sentence_type_pools_permission():
+    from policy.mcp_server import ALL_TOOLS
+    from policy.mcp_settings import McpSettings
+    from policy.mcp_tools import visible
+
+    held = {"capitalisation_pools": frozenset({"create", "read", "update", "delete"}), "sentence_type_pools": frozenset({"read"})}
+    names = [tool.name for tool in visible(McpSettings(permissions=held), ALL_TOOLS)]
+    assert "list_sentence_type_pools" in names and "get_sentence_type_pool" in names
+    assert not [name for name in names if name.endswith("sentence_type_pool") and not name.startswith("get_")]
+    names = [tool.name for tool in visible(McpSettings(permissions={"capitalisation_pools": held["capitalisation_pools"]}), ALL_TOOLS)]
+    assert "create_capitalisation_pool" in names and not [name for name in names if "sentence_type_pool" in name]

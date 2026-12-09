@@ -2938,6 +2938,22 @@ p.task-gone {
   margin: 0;
 }
 
+/* A sentence type pool's rows are grouped under a heading for each type. */
+.type-group {
+  margin: 1rem 0 0.2rem;
+  font-size: 1rem;
+}
+
+/* A sentence types attempt's sentence with its type, above the types he chose. */
+.type-sentence {
+  margin: 0.4rem 0 0.1rem;
+  overflow-wrap: anywhere;
+}
+
+.type-kind {
+  font-weight: 600;
+}
+
 /* A capitalisation attempt's sentences, each try's words marked blue or red. */
 .cap-tries {
   margin: 0;

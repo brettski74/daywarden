@@ -39,13 +39,14 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 
-from policy import capitalisation_admin, clips, maths_admin, number_lists_admin, parts_of_speech_admin, spelling, spelling_directories
+from policy import capitalisation_admin, clips, maths_admin, number_lists_admin, parts_of_speech_admin, sentence_type_admin, spelling, spelling_directories
 from policy.arithmetic import ARITHMETIC
 from policy.check import load_required
 from policy.hierarchy import ConfigError, Policy, task_files
 from policy.history import History, HistoryError, stamp
 from policy.owned import make_directory, own_like
 from policy.capitalisation import CAPITALISATION
+from policy.sentence_types import SENTENCE_TYPES
 from policy.parts_of_speech import PARTS_OF_SPEECH
 from policy.recordings import GONE, Recordings
 from policy.skip_counting import SKIP_COUNTING
@@ -216,6 +217,8 @@ class TaskAdmin:
             body["parts_of_speech"] = parts_of_speech_admin.page(written, self.policy_file.parent)
         elif kind == CAPITALISATION:
             body["capitalisation"] = capitalisation_admin.page(written, self.policy_file.parent)
+        elif kind == SENTENCE_TYPES:
+            body["sentence_types"] = sentence_type_admin.page(written, self.policy_file.parent)
         elif kind in maths_admin.SHAPES:
             body["maths"] = maths_admin.page(kind, written)
         elif kind == maths_admin.WORD_PROBLEMS:
@@ -733,6 +736,11 @@ def _changes(kind: str, written: WrittenTask, request: Mapping) -> dict[str, obj
         body.update(capitalisation_admin.help_changes(written, request))
         if request.get("sentences") is not None:
             raise ValueError("Sentences are edited on a capitalisation pool's page under Asset Administration.")
+    elif kind == SENTENCE_TYPES:
+        _diff(body, written.body, request.get("settings"), parts_of_speech_admin.SETTINGS)
+        body.update(capitalisation_admin.list_changes(written, request))
+        if request.get("sentences") is not None:
+            raise ValueError("Sentences are edited on a sentence type pool's page under Asset Administration.")
     elif kind in maths_admin.SHAPES:
         _diff(body, written.body, request.get("settings"), (*maths_admin.SETTINGS, *maths_admin.SHAPES[kind].scalars))
         body.update(maths_admin.list_changes(kind, written, request))

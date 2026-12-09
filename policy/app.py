@@ -48,7 +48,7 @@ from policy import control
 from policy import mcp_settings
 from policy.mcp_server import McpServer, install_mcp, parent_names
 from policy.mcp_tools import Sources
-from policy.pool_admin import CAPITALISATION, WORD_PROBLEMS, PoolAdmin
+from policy.pool_admin import CAPITALISATION, SENTENCE_TYPES, WORD_PROBLEMS, PoolAdmin
 from policy.task_create import TaskChanges
 from policy.policy_admin import PolicyChanges
 from policy.week import Weeks
@@ -330,6 +330,7 @@ def create_app() -> FastAPI:
             tasks=tasks,
             pools=PoolAdmin(tasks),
             capitalisation_pools=PoolAdmin(tasks, CAPITALISATION),
+            sentence_type_pools=PoolAdmin(tasks, SENTENCE_TYPES),
             word_problem_pools=PoolAdmin(tasks, WORD_PROBLEMS),
             changes=TaskChanges(tasks, Weeks(tasks)),
             policy_changes=PolicyChanges(tasks),
